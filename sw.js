@@ -1,4 +1,4 @@
-const BUILD = '7.9.4.232-r58-faster-barcode';
+const BUILD = '7.9.4.233-r59-finance-sync';
 const CACHE = 'oscar-accounting-' + BUILD;
 const BASE = new URL('./', self.location.href);
 const LOCAL = ["./vendor/zxing/reader.js", "./vendor/zxing/zxing_reader.wasm", "./profit-costs.js", "./ui-customizer.js", "./trial-direct.js", "./trial-cloud-config.js", "./ct-google-translate.js", "./ct-google-translate.css", "./accounting.js", "./accounting-windows10.css", "./accounting-icons.js", "./accounting-theme.css", "./accounting.html", "./admin.html", "./app-icon.png", "./windows10.css", "./windows10-dialogs.js", "./brand-logo.webp", "./customer-portal.js", "./customer.html", "./icon-192.png", "./index.html", "./manifest.webmanifest", "./notification-badge.png", "./offline-fonts.css", "./oscar-activation-runtime.js", "./oscar-ledger.html", "./p2p-bank-palestine.jpg", "./p2p-jawwal-pay.png", "./p2p-palpay.jpg", "./shared-17a3c04d5aba.jpg", "./support.html", "./trial-admin.html", "./trial-payment.html", "./معتمد.html"];

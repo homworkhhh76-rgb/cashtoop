@@ -17,6 +17,54 @@
 
 const webCrypto=globalThis.crypto;
 const policy=globalThis.CashTopTrialPolicy;
+const financeStores=new Set(['accounts','customers','suppliers']);
+function syncRecordKey(store,key){return store+'\u0001'+key}
+function validRecord(op,policy){
+  return !!(op&&policy.stores.includes(op.store)&&typeof op.key==='string'&&op.key.length&&op.key.length<=350&&
+    (op.deleted||policy.key(op.store,op.value)===op.key));
+}
+function validTrialOperation(op,policy){
+  if(!Number.isSafeInteger(op?.rev)||op.rev<=0)return false;
+  if(op.store!=='finance_batch')return validRecord(op,policy);
+  const items=op.value?.operations;
+  return typeof op.key==='string'&&/^[a-f0-9-]{36}$/i.test(op.key)&&Array.isArray(items)&&items.length>0&&items.length<=300&&
+    items.every(item=>validRecord(item,policy)&&
+      (item.expected===undefined||item.expected===null||typeof item.expected==='string')&&
+      (item.deltaCents===undefined||financeStores.has(item.store)&&!item.deleted&&Number.isSafeInteger(item.deltaCents)&&
+        item.patch&&typeof item.patch==='object'&&!Array.isArray(item.patch)));
+}
+function mergeTrialOperations(records,operations,version,fail){
+  let changed=false;
+  for(const op of operations){
+    if(op.store!=='finance_batch'){
+      const key=syncRecordKey(op.store,op.key);
+      if(records[key]?.rev>=op.rev)continue;
+      records[key]={store:op.store,key:op.key,rev:op.rev,deleted:!!op.deleted,value:op.deleted?null:op.value,version};
+      changed=true;
+      continue;
+    }
+    const receipt=syncRecordKey(op.store,op.key);
+    if(records[receipt])continue;
+    for(const item of op.value.operations){
+      const key=syncRecordKey(item.store,item.key),previous=records[key],old=previous?.deleted?null:previous?.value;
+      const stamp=String(old?.updatedAt||old?.createdAt||old?.date||'');
+      if(item.expected!==undefined&&(item.expected===null?!!old:!old||stamp!==item.expected)){
+        throw fail(409,'عُدّل السجل المالي نفسه من جهاز آخر. العملية المحلية محفوظة للمراجعة.','FINANCE_DOCUMENT_CONFLICT');
+      }
+      let value=item.deleted?null:item.value;
+      if(old&&item.deltaCents!==undefined){
+        const balance=(Math.round((Number(old.balance)||0)*100)+item.deltaCents)/100;
+        value={...old,...item.patch,id:old.id,balance};
+      }
+      records[key]={store:item.store,key:item.key,rev:Math.max(op.rev,(previous?.rev||0)+1),
+        deleted:!!item.deleted,value,version};
+    }
+    records[receipt]={store:'finance_batch',key:op.key,version};
+    changed=true;
+  }
+  return changed;
+}
+
 const validTenant=/^trial-[a-f0-9-]{36}$/;
 const validSecret=/^[a-f0-9]{64}$/;
 const encoder=new TextEncoder();
@@ -164,23 +212,13 @@ function createTrialService({repository=createRepository(),clock=Date.now}={}){
     if(action!=='sync')throw fail(400,'العملية غير متاحة');
     const operations=input.operations;
     if(!Array.isArray(operations)||operations.length>100)throw fail(400,'دفعة المزامنة غير صالحة');
-    for(const op of operations){
-      if(!op||!policy.stores.includes(op.store)||typeof op.key!=='string'||!op.key||op.key.length>350||
-        !Number.isSafeInteger(op.rev)||op.rev<=0||(!op.deleted&&policy.key(op.store,op.value)!==op.key))
-        throw fail(400,'سجل مزامنة غير صالح');
-    }
+    if(!operations.every(op=>validTrialOperation(op,policy)))throw fail(400,'سجل مزامنة غير صالح');
     const requestedCursor=Number.isSafeInteger(input.cursor)&&input.cursor>0?input.cursor:0;
     for(let attempt=0;attempt<5;attempt++){
       const row=await authorized(id,secret,true,operations.length?null:requestedCursor,!operations.length);
       const records={...row.records};
       const version=row.version+1;
-      let changed=false;
-      for(const op of operations){
-        const key=op.store+'\u0001'+op.key;
-        if(records[key]?.rev>=op.rev)continue;
-        records[key]={store:op.store,key:op.key,rev:op.rev,deleted:!!op.deleted,value:op.deleted?null:op.value,version};
-        changed=true;
-      }
+      const changed=mergeTrialOperations(records,operations,version,fail);
       if(changed){
         const counts={};
         for(const record of Object.values(records)){
@@ -193,7 +231,7 @@ function createTrialService({repository=createRepository(),clock=Date.now}={}){
         if(!await repository.write(id,row.version,version,records,clock()))continue;
       }
       const cursor=Math.min(requestedCursor,row.version);
-      return {endAt:new Date(row.expiry).toISOString(),cursor:changed?version:row.version,records:Object.values(records).filter(record=>record.version>cursor)};
+      return {endAt:new Date(row.expiry).toISOString(),cursor:changed?version:row.version,records:Object.values(records).filter(record=>record.store!=='finance_batch'&&record.version>cursor)};
     }
     throw fail(503,'المزامنة مشغولة. حاول مجددًا');
   };
