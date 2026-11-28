@@ -8910,7 +8910,7 @@ html[data-ct-direction="ltr"] body .text-right:not([data-paper] *) { text-align:
 
   async function setup() {
     try {
-      const workerUrl = new URL('./sw.js?v=r59-finance-sync', location.href);
+      const workerUrl = new URL('./sw.js?v=r60-flat-package', location.href);
       workerUrl.username = '';
       workerUrl.password = '';
       await navigator.serviceWorker.register(workerUrl.href, {updateViaCache:'none'});
@@ -13763,10 +13763,10 @@ const ctCameraFormats=[
 let ctCameraReader;
 function ctLoadCameraReader(){
   if(!ctCameraReader){
-    const vendor=new URL("./vendor/zxing/",document.baseURI);
+    const vendor=new URL("./",document.baseURI);
     ctCameraReader=new Promise((resolve,reject)=>{
       const script=document.createElement("script");
-      script.src=new URL("reader.js",vendor).href;
+      script.src=new URL("zxing-reader.js",vendor).href;
       script.onload=()=>resolve(window.ZXingWASM);
       script.onerror=()=>{script.remove();reject(new Error("NO_BARCODE_DETECTOR"));};
       document.head.append(script);

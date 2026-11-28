@@ -1,7 +1,7 @@
 /* Screen typography. Apple devices use their built-in UI font. */
 @font-face {
   font-family: "Noto Sans Arabic";
-  src: url("./fonts/noto-arabic-regular.woff") format("woff");
+  src: url("./noto-arabic-regular.woff") format("woff");
   font-style: normal;
   font-weight: 400;
   font-display: swap;
@@ -10,7 +10,7 @@
 
 @font-face {
   font-family: "Noto Sans Arabic";
-  src: url("./fonts/noto-arabic-bold.woff") format("woff");
+  src: url("./noto-arabic-bold.woff") format("woff");
   font-style: normal;
   font-weight: 700;
   font-display: swap;
