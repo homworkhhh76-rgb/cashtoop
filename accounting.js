@@ -100,6 +100,38 @@ async function writeAccountingChecked(stores,build,writeOnly=[]){
  }
 }
 const accountingAlive=row=>!!row&&!row.deletedAt&&!row.isDeleted;
+function accountingActor(){
+ const context=reportContext();
+ return context.manageAccounting===true&&context.accountingActor?.id?context.accountingActor:null;
+}
+function requireAccountingManager(){
+ const actor=accountingActor();
+ if(!actor)throw Error('تعديل القيود والحسابات وحذفها من صلاحية المدير.');
+ return actor;
+}
+function accountingDeletion(type,record,actor,stamp,branch){
+ const account=type==='accounting_account_delete';
+ const label=account?'حذف حساب':'حذف قيد محاسبي';
+ const reference=String(record.number||record.code||record.id);
+ return {id:type+'-'+uuid(),type,action:label,details:label+' '+reference+' — '+(record.name||record.description||''),
+  date:stamp,timestamp:stamp,branchId:branch,financialYearId:record.financialYearId,
+  targetId:record.id,referenceId:record.id,referenceNumber:reference,userId:actor.id,userName:actor.name,
+  targetType:account?'ACCOUNTING_ACCOUNT':'ACCOUNTING_JOURNAL'};
+}
+async function showAccountingDeletions(){
+ if(!accountingActor()||!S.db)return;
+ const branch=currentBranch();
+ try{
+  const rows=(await readStore(S.db,'audit_logs')).filter(row=>normalizeBranch(row)===branch&&
+   ['accounting_account_delete','accounting_journal_delete'].includes(row.type));
+  if(!accountingActor()||branch!==currentBranch())return;
+  $('accounting-delete-rows').innerHTML=rows.sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(row=>
+   '<tr><td class="p-2">'+escapeHtml(row.details)+'</td><td class="p-2">'+escapeHtml(row.userName||row.userId)+'</td><td class="p-2">'+
+    escapeHtml(new Date(row.timestamp||row.date).toLocaleString('ar'))+'</td></tr>').join('')||
+   '<tr><td class="p-3" colspan="3">لا توجد عمليات حذف في هذا الفرع.</td></tr>';
+  if(!$('accounting-delete-dialog').open)$('accounting-delete-dialog').showModal();
+ }catch(error){showToast(error.message,true)}
+}
 const accountingSettings=data=>(data.settings||[]).find(row=>row.key==='store_config')||{};
 function accountDeleteReason(id,data){
  if((data.accounting_coa||[]).some(row=>accountingAlive(row)&&String(row.parentId)===String(id)))return 'احذف الحسابات الفرعية التابعة له أولًا.';
@@ -110,7 +142,7 @@ function accountDeleteReason(id,data){
 }
 function journalEditReason(row,data){
  if(!accountingAlive(row))return 'القيد غير موجود.';
- if(row.source&&row.source!=='manual')return 'هذا القيد مرتبط بمصدره.';
+ if(row.source&&!['manual','journal','accounting_journal'].includes(String(row.source).toLowerCase()))return 'هذا القيد مرتبط بمصدره.';
  if(row.reversalOf||(data.accounting_journal||[]).some(other=>accountingAlive(other)&&other.reversalOf===row.id))return 'القيد مرتبط بقيد عكسي.';
  const settings=accountingSettings(data);
  const year=(settings.financialYears||[]).find(period=>period.id===(row.financialYearId||settings.financialYears?.[0]?.id||settings.activeFinancialYearId));
@@ -145,18 +177,23 @@ function distributePayments(raw,target,kind='debit'){
  if(used<target)rows.push((isDebit?dr:cr)('110199',target-used,'الدفعة بدون حساب مالي محدد'));
  return rows;
 }
-function costs(items){return (Array.isArray(items)?items:[]).reduce((sum,item)=>sum+cents(item.fifoCostTotal??(item.costPriceAtSale!=null?num(item.costPriceAtSale)*num(item.quantity):0)),0)}
+function costs(items,invoice,products,origins){
+ return cents(CashTopProfit.invoiceCost({...invoice,items},products,origins));
+}
 function buildAutomaticEntries(){
  const out=[];const push=e=>{if(e)out.push(e)};
  const isActive=x=>!x.deletedAt&&!x.isDeleted&&x.status!=='cancelled'&&x.status!=='canceled'&&x.status!=='draft';
- for(const inv of S.raw.invoices||[]){if(!isActive(inv))continue;const total=Math.abs(cents(inv.grandTotal));if(!total)continue;const isReturn=inv.type==='return'||inv.isReturn===true||num(inv.grandTotal)<0;
- if(!isReturn){const tax=Math.min(total,Math.max(0,cents(inv.taxTotal))),paid=Math.min(total,Math.max(0,cents(inv.paidAmount))),due=total-paid,lines=[...distributePayments(inv,paid,'debit')];if(due)lines.push(dr(accountCustomer(inv.customerId),due,'مديونية الفاتورة'));lines.push(cr('4101',total-tax,'مبيعات'),...(tax?[cr('2103',tax,'ضريبة مخرجات')]:[]));push(makeEntry('invoices',inv,'فاتورة مبيعات '+(inv.invoiceNumber||''),lines,inv.invoiceNumber));const normalCost=costs((inv.items||[]).filter(x=>!x.nonStock));
+ const invoiceRows=S.raw.invoices||[];
+ const origins=new Map(invoiceRows.map(row=>[String(row.id),row]));
+ const products=new Map((S.raw.products||[]).map(row=>[String(row.id),row]));
+ for(const inv of invoiceRows){if(!isActive(inv))continue;const total=Math.abs(cents(inv.grandTotal));if(!total)continue;const isReturn=inv.type==='return'||inv.isReturn===true||num(inv.grandTotal)<0;
+ if(!isReturn){const tax=Math.min(total,Math.max(0,cents(inv.taxTotal))),paid=Math.min(total,Math.max(0,cents(inv.paidAmount))),due=total-paid,lines=[...distributePayments(inv,paid,'debit')];if(due)lines.push(dr(accountCustomer(inv.customerId),due,'مديونية الفاتورة'));lines.push(cr('4101',total-tax,'مبيعات'),...(tax?[cr('2103',tax,'ضريبة مخرجات')]:[]));push(makeEntry('invoices',inv,'فاتورة مبيعات '+(inv.invoiceNumber||''),lines,inv.invoiceNumber));const normalCost=costs((inv.items||[]).filter(x=>!x.nonStock),inv,products,origins);
  if(normalCost>0)push(makeEntry('cogs',inv,'تكلفة مبيعات '+(inv.invoiceNumber||''),[dr('5104',normalCost),cr('1104',normalCost)],String(inv.invoiceNumber||inv.id)+' / تكلفة'));
- const nonStockCost=costs((inv.items||[]).filter(x=>x.nonStock));
+ const nonStockCost=costs((inv.items||[]).filter(x=>x.nonStock),inv,products,origins);
  if(nonStockCost>0)push(makeEntry('free-cost',inv,'تكلفة أصناف غير مخزنية '+(inv.invoiceNumber||''),[dr('5104',nonStockCost),cr('2104',nonStockCost,'تكلفة غير مخزنية تنتظر تسويتها')],String(inv.invoiceNumber||inv.id)+' / غير مخزني'));
- }else{const tax=Math.min(total,Math.max(0,cents(inv.taxTotal))),refund=Math.min(total,Math.max(0,cents(inv.paidAmount)||((inv.payments||[]).reduce((s,x)=>s+cents(x.amount),0)))),debt=Math.min(total-refund,Math.max(0,cents(inv.returnAllocation?.debtReversed))),remaining=total-refund-debt;const lines=[dr('4103',total-tax,'مردودات مبيعات'),...(tax?[dr('2103',tax,'عكس ضريبة مخرجات')]:[]),...distributePayments(inv,refund,'credit')];if(debt+remaining)lines.push(cr(accountCustomer(inv.customerId),debt+remaining,'عكس مديونية عميل'));push(makeEntry('returns',inv,'مرتجع مبيعات '+(inv.invoiceNumber||''),lines,inv.invoiceNumber));const normalCost=costs((inv.items||[]).filter(x=>!x.nonStock));
+ }else{const tax=total-cents(CashTopProfit.netRevenue(inv,origins.get(String(inv.originalInvoiceId||"")))),refund=Math.min(total,Math.max(0,cents(inv.paidAmount)||((inv.payments||[]).reduce((s,x)=>s+cents(x.amount),0)))),debt=Math.min(total-refund,Math.max(0,cents(inv.returnAllocation?.debtReversed))),remaining=total-refund-debt;const lines=[dr('4103',total-tax,'مردودات مبيعات'),...(tax?[dr('2103',tax,'عكس ضريبة مخرجات')]:[]),...distributePayments(inv,refund,'credit')];if(debt+remaining)lines.push(cr(accountCustomer(inv.customerId),debt+remaining,'عكس مديونية عميل'));push(makeEntry('returns',inv,'مرتجع مبيعات '+(inv.invoiceNumber||''),lines,inv.invoiceNumber));const normalCost=costs((inv.items||[]).filter(x=>!x.nonStock),inv,products,origins);
  if(normalCost)push(makeEntry('return-cost',inv,'إعادة تكلفة المرتجع '+(inv.invoiceNumber||''),[dr('1104',normalCost),cr('5104',normalCost)],String(inv.invoiceNumber||inv.id)+' / تكلفة'));
- const nonStockCost=costs((inv.items||[]).filter(x=>x.nonStock));
+ const nonStockCost=costs((inv.items||[]).filter(x=>x.nonStock),inv,products,origins);
  if(nonStockCost)push(makeEntry('return-free-cost',inv,'عكس تكلفة صنف غير مخزني '+(inv.invoiceNumber||''),[dr('2104',nonStockCost),cr('5104',nonStockCost)],String(inv.invoiceNumber||inv.id)+' / غير مخزني'));}}
  for(const p of S.raw.purchases||[]){if(!isActive(p))continue;const total=Math.abs(cents(p.grandTotal));if(!total)continue;const paid=Math.min(total,Math.max(0,cents(p.paidAmount))),tax=Math.min(total,Math.max(0,cents(p.taxTotal))),due=total-paid;
  const lines=[dr('1104',total-tax,'توريد بضاعة'),...(tax?[dr('1106',tax,'ضريبة مدخلات')]:[])];if(due)lines.push(cr(accountSupplier(p.supplierId),due,'مستحق للمورد'));lines.push(...distributePayments(p,paid,'credit'));
@@ -178,7 +215,8 @@ function buildAutomaticEntries(){
    const increase=(row.openingBalanceSide|| (type==='customer'?'ours':'theirs'))===(type==='customer'?'ours':'theirs');
    const account=type+':'+row.id;
    const debit=(normalSide==='debit')===increase;
-   push(makeEntry('opening',row,'رصيد افتتاحي — '+row.name,
+   const source={...row,date:row.openingBalanceDate||row.date,financialYearId:row.openingBalanceFinancialYearId||row.financialYearId};
+   push(makeEntry('opening',source,'رصيد افتتاحي — '+row.name,
     [dr(debit?account:'3105',amount),cr(debit?'3105':account,amount)],'OB-'+String(row.id).slice(-8)));
   }
  }
@@ -211,6 +249,7 @@ function setTab(tab){
 }
 function render(){
  const f=calculate();S.balances=f.balances;
+ $('accounting-delete-log').hidden=!accountingActor();
  $('entry-count').textContent=f.entries.length;$('kpi-assets').textContent=moneyC(f.assets);$('kpi-right').textContent=moneyC(f.right);$('kpi-profit').textContent=moneyC(f.profit);
  $('kpi-profit').parentElement.parentElement.hidden=reportContext().showProfit===false;
  $('kpi-profit').className='text-lg sm:text-xl font-extrabold tabular-nums mt-0.5 '+(f.profit>=0?'text-emerald-600':'text-rose-600');
@@ -234,10 +273,10 @@ function renderCoa(f){
   if(hideZero&&!hasBalance(a))return;
   const kids=sortedChildren(a.id),isOpen=S.expanded.has(a.id),bal=f.balances[a.id]||0,isRoot=!a.parentId&&!isSearch,isGroup=a.isGroup;
   const rowBg=isRoot?'bg-slate-50/90 font-extrabold':isGroup?'bg-white font-bold':'bg-white hover:bg-indigo-50/30';
-  const canDelete=!a.system&&!a.dynamic;
+  const canDelete=!!accountingActor()&&!a.system&&!a.dynamic;
   const deleteReason=canDelete?(kids.length?'احذف الحسابات الفرعية التابعة له أولًا.':bal?'رصيد الحساب يجب أن يكون صفرًا.':accountDeleteReason(a.id,S.companyRaw||S.raw)):'';
   const cssNature=a.nature==='debit'?'bg-emerald-50 text-emerald-700':'bg-indigo-50 text-indigo-700';
-  html+=`<tr class="${rowBg} transition-colors group"><td class="py-3 px-4 tabular-nums"><span class="inline-block px-2 py-0.5 rounded-md text-xs font-extrabold ${isRoot?'bg-slate-800 text-white':'bg-slate-100 text-slate-700'}">${escapeHtml(a.code)}</span></td><td class="py-3 px-4"><div class="flex items-center gap-2" style="padding-right:${isSearch?0:Math.min(depth*22,176)}px">${!isSearch?(kids.length?`<button type="button" data-toggle="${escapeHtml(a.id)}" class="w-6 h-6 rounded-lg hover:bg-slate-200/70 text-slate-500 flex items-center justify-center transition"><i class="fa-solid ${isOpen?'fa-chevron-down':'fa-chevron-left'} text-xs"></i></button>`:'<span class="w-6 inline-flex justify-center text-slate-300"><i class="fa-solid fa-turn-up fa-rotate-270 text-xs"></i></span>'):''}<span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs ${isGroup?'bg-amber-50 text-amber-600':'bg-indigo-50 text-indigo-600'}"><i class="fa-solid ${isGroup?'fa-folder-open':'fa-file-lines'}"></i></span><div><span class="text-slate-800 ${isRoot?'text-base':'text-sm'}">${escapeHtml(a.name)}</span>${isRoot?`<span class="mr-2 text-xs px-2 py-0.5 rounded-full border ${badges[a.category]||badges.asset}">${CATEGORIES[a.category]||''}</span>`:''}</div></div></td><td class="py-3 px-4 text-center"><span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${cssNature}">${a.nature==='debit'?'مدين':'دائن'}</span></td><td class="py-3 px-4 text-center hidden md:table-cell"><span class="text-xs text-slate-500">${isGroup?'حساب رئيسي':'حساب فرعي'}</span></td><td class="py-3 px-4 text-left tabular-nums font-extrabold ${bal===0?'text-slate-400':((a.nature==='credit'?-bal:bal)<0?'text-rose-600':'text-slate-900')}"><button type="button" class="ct-ledger-link" data-movement="${escapeHtml(a.id)}" aria-label="عرض حركات ${escapeHtml(a.name)}">${moneyC(a.nature==='credit'?-bal:bal)}</button></td><td class="py-3 px-4 text-center no-print"><div class="inline-flex items-center justify-center gap-1">${isGroup?`<button type="button" data-addchild="${escapeHtml(a.id)}" title="إضافة حساب فرعي" class="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg transition text-xs font-bold flex items-center gap-1"><i class="fa-solid fa-plus-circle"></i><span class="hidden sm:inline">فرعي</span></button>`:`<button type="button" data-withaccount="${escapeHtml(a.id)}" title="إنشاء قيد على الحساب" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition text-xs"><i class="fa-solid fa-pen-to-square"></i></button>`}${!a.system&&!a.dynamic?`<button type="button" data-editaccount="${escapeHtml(a.id)}" title="تعديل الحساب" class="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition text-xs"><i class="fa-solid fa-sliders"></i></button>`:''}${canDelete?`<button type="button" data-deleteaccount="${escapeHtml(a.id)}" title="${escapeHtml(deleteReason||'حذف الحساب')}" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition text-xs font-bold"><i class="fa-solid fa-trash-can"></i> حذف</button>`:''}</div></td></tr>`;
+  html+=`<tr class="${rowBg} transition-colors group"><td class="py-3 px-4 tabular-nums"><span class="inline-block px-2 py-0.5 rounded-md text-xs font-extrabold ${isRoot?'bg-slate-800 text-white':'bg-slate-100 text-slate-700'}">${escapeHtml(a.code)}</span></td><td class="py-3 px-4"><div class="flex items-center gap-2" style="padding-right:${isSearch?0:Math.min(depth*22,176)}px">${!isSearch?(kids.length?`<button type="button" data-toggle="${escapeHtml(a.id)}" class="w-6 h-6 rounded-lg hover:bg-slate-200/70 text-slate-500 flex items-center justify-center transition"><i class="fa-solid ${isOpen?'fa-chevron-down':'fa-chevron-left'} text-xs"></i></button>`:'<span class="w-6 inline-flex justify-center text-slate-300"><i class="fa-solid fa-turn-up fa-rotate-270 text-xs"></i></span>'):''}<span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs ${isGroup?'bg-amber-50 text-amber-600':'bg-indigo-50 text-indigo-600'}"><i class="fa-solid ${isGroup?'fa-folder-open':'fa-file-lines'}"></i></span><div><span class="text-slate-800 ${isRoot?'text-base':'text-sm'}">${escapeHtml(a.name)}</span>${isRoot?`<span class="mr-2 text-xs px-2 py-0.5 rounded-full border ${badges[a.category]||badges.asset}">${CATEGORIES[a.category]||''}</span>`:''}</div></div></td><td class="py-3 px-4 text-center"><span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${cssNature}">${a.nature==='debit'?'مدين':'دائن'}</span></td><td class="py-3 px-4 text-center hidden md:table-cell"><span class="text-xs text-slate-500">${isGroup?'حساب رئيسي':'حساب فرعي'}</span></td><td class="py-3 px-4 text-left tabular-nums font-extrabold ${bal===0?'text-slate-400':((a.nature==='credit'?-bal:bal)<0?'text-rose-600':'text-slate-900')}"><button type="button" class="ct-ledger-link" data-movement="${escapeHtml(a.id)}" aria-label="عرض حركات ${escapeHtml(a.name)}">${moneyC(a.nature==='credit'?-bal:bal)}</button></td><td class="py-3 px-4 text-center no-print"><div class="inline-flex items-center justify-center gap-1">${isGroup?`<button type="button" data-addchild="${escapeHtml(a.id)}" title="إضافة حساب فرعي" class="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg transition text-xs font-bold flex items-center gap-1"><i class="fa-solid fa-plus-circle"></i><span class="hidden sm:inline">فرعي</span></button>`:`<button type="button" data-withaccount="${escapeHtml(a.id)}" title="إنشاء قيد على الحساب" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition text-xs"><i class="fa-solid fa-pen-to-square"></i></button>`}${canDelete?`<button type="button" data-editaccount="${escapeHtml(a.id)}" title="تعديل الحساب" class="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition text-xs"><i class="fa-solid fa-sliders"></i></button>`:''}${canDelete?`<button type="button" data-deleteaccount="${escapeHtml(a.id)}" title="${escapeHtml(deleteReason||'حذف الحساب')}" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition text-xs font-bold"><i class="fa-solid fa-trash-can"></i> حذف</button>`:''}</div></td></tr>`;
   if(!isSearch&&isOpen)kids.forEach(ch=>row(ch,depth+1));
  };
  if(search){for(const a of S.accounts.filter(a=>a.name.toLowerCase().includes(search)||String(a.code).toLowerCase().includes(search)).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true})))row(a,0,true)}else sortedChildren(null).forEach(a=>row(a,0));
@@ -249,12 +288,15 @@ function renderJournal(f){
  const records=new Map((S.raw.accounting_journal||[]).map(row=>[String(row.id),row]));
  $('journal-body').innerHTML=entries.map(e=>{
  const value=e.lines.reduce((sum,line)=>sum+line.debit,0),manual=records.get(e.sourceRecordId);
- const blocked=e.manual?journalEditReason(manual,S.raw):'القيد التلقائي يُعدّل من مستنده الأصلي.';
+ const blocked=e.manual?(!accountingActor()?'صلاحية المدير مطلوبة.':journalEditReason(manual,S.raw)):'القيد التلقائي يُعدّل من مستنده الأصلي.';
  const edit=e.manual&&!blocked?`<button type="button" data-editjournal="${escapeHtml(e.sourceRecordId)}" class="px-2 py-1 text-indigo-700 hover:bg-indigo-50 rounded-lg font-bold text-xs no-print"><i class="fa-solid fa-pen"></i> تعديل</button>`:'';
+ const deletion=e.manual&&!blocked?`<button type="button" data-deletejournal="${escapeHtml(e.sourceRecordId)}" class="px-2 py-1 text-rose-700 hover:bg-rose-50 rounded-lg font-bold text-xs no-print">حذف</button>`:'';
  const reversed=manual?.reversalOf||e.description.includes('عكس القيد');
+ const sourceTab=({invoices:'sales',cogs:'sales',returns:'sales','return-cost':'sales','free-cost':'sales','return-free-cost':'sales',purchases:'purchases',vouchers:'vouchers',expenses:'expenses',transfers:'accounts'})[e.source];
+ const openSource=!e.manual&&sourceTab&&accountingActor()?`<button type="button" data-accounting-source="${sourceTab}" class="px-2 py-1 text-indigo-700 text-xs font-bold no-print">فتح قسم المستند</button>`:'';
  const rows=e.lines.map(l=>{const acc=accountById(l.accountId);return `<tr class="border-t border-slate-100 hover:bg-slate-50/60"><td class="py-2 px-3 font-semibold text-slate-800">${escapeHtml((acc?.code||'')+' - '+(acc?.name||l.accountId))}</td><td class="py-2 px-3 text-slate-500 text-xs">${escapeHtml(l.note||'-')}</td><td class="py-2 px-3 text-left tabular-nums font-bold ${l.debit>0?'text-emerald-700':'text-slate-300'}">${moneyC(l.debit)}</td><td class="py-2 px-3 text-left tabular-nums font-bold ${l.credit>0?'text-indigo-700':'text-slate-300'}">${moneyC(l.credit)}</td></tr>`}).join('');
  const sourceLabel=e.manual?'قيد يدوي':'تلقائي من '+({'invoices':'المبيعات','cogs':'تكلفة المبيعات','returns':'المرتجعات','return-cost':'تكلفة المرتجعات','purchases':'المشتريات','vouchers':'السندات','expenses':'المصروفات'}[e.source]||e.source);
- return `<div class="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-sm"><div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-3 flex-wrap"><span class="px-2.5 py-1 bg-indigo-600 text-white text-xs font-extrabold rounded-lg tabular-nums">${escapeHtml(e.number)}</span><span class="text-xs font-bold text-slate-500 tabular-nums"><i class="fa-regular fa-calendar ml-1"></i>${escapeHtml(e.date)}</span><span class="text-sm font-extrabold text-slate-800">${escapeHtml(e.description)}</span></div><div class="flex items-center gap-3"><span class="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded-lg">${escapeHtml(sourceLabel)}</span>${!e.manual?'<span class="text-xs text-slate-500 no-print">يُعدّل من المستند الأصلي</span>':''}<span class="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 tabular-nums">إجمالي القيد: ${moneyC(value)}</span>${edit}${e.manual&&!blocked&&!reversed?`<button type="button" data-reverse="${escapeHtml(e.sourceRecordId)}" title="إنشاء قيد عكسي" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition text-xs no-print"><i class="fa-solid fa-rotate-left"></i></button>`:''}</div></div><div class="overflow-x-auto"><table class="w-full text-right text-xs"><thead><tr class="text-slate-400 bg-white"><th class="py-2 px-3 font-bold">الحساب</th><th class="py-2 px-3 font-bold">البيان التفصيلي</th><th class="py-2 px-3 w-32 text-left font-bold">مدين</th><th class="py-2 px-3 w-32 text-left font-bold">دائن</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+ return `<div class="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-sm"><div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-3 flex-wrap"><span class="px-2.5 py-1 bg-indigo-600 text-white text-xs font-extrabold rounded-lg tabular-nums">${escapeHtml(e.number)}</span><span class="text-xs font-bold text-slate-500 tabular-nums"><i class="fa-regular fa-calendar ml-1"></i>${escapeHtml(e.date)}</span><span class="text-sm font-extrabold text-slate-800">${escapeHtml(e.description)}</span></div><div class="flex items-center gap-3"><span class="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-1 rounded-lg">${escapeHtml(sourceLabel)}</span>${!e.manual?'<span class="text-xs text-slate-500 no-print">يُعدّل من المستند الأصلي</span>':''}<span class="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 tabular-nums">إجمالي القيد: ${moneyC(value)}</span>${edit}${deletion}${openSource}${e.manual&&!blocked&&!reversed?`<button type="button" data-reverse="${escapeHtml(e.sourceRecordId)}" title="إنشاء قيد عكسي" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition text-xs no-print"><i class="fa-solid fa-rotate-left"></i></button>`:''}</div></div><div class="overflow-x-auto"><table class="w-full text-right text-xs"><thead><tr class="text-slate-400 bg-white"><th class="py-2 px-3 font-bold">الحساب</th><th class="py-2 px-3 font-bold">البيان التفصيلي</th><th class="py-2 px-3 w-32 text-left font-bold">مدين</th><th class="py-2 px-3 w-32 text-left font-bold">دائن</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
  }).join('')||'<div class="py-12 text-center space-y-3"><div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto text-xl"><i class="fa-solid fa-file-circle-question"></i></div><p class="text-sm font-bold text-slate-600">لا توجد قيود محاسبية مسجلة حالياً</p><button type="button" id="journal-empty-add" class="px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl">إضافة أول قيد محاسبي</button></div>';
 }
 function renderBalance(f){
@@ -284,6 +326,7 @@ async function loadAll(){if(S.loading)return;S.loading=true;$('live-status').tex
 function parentOptions(except=''){const banned=new Set([except]);const walk=id=>{for(const child of sortedChildren(id)){banned.add(child.id);walk(child.id)}};if(except)walk(except);return S.accounts.filter(a=>a.isGroup&&!a.dynamic&&!banned.has(a.id)).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true})).map(a=>`<option value="${escapeHtml(a.id)}">${escapeHtml(a.code+' — '+a.name)}</option>`).join('')}
 function suggestCode(parentId){const p=accountById(parentId);if(!p)return'';const used=new Set(S.accounts.map(a=>a.code));for(let i=1;i<1000;i++){const code=p.code+(i<10?'0':'')+i;if(!used.has(code))return code}return p.code+'-'+uuid().slice(0,7)}
 function openAccount(parentId='11',edit=''){
+ if(edit&&!accountingActor())return showToast('تعديل الحساب من صلاحية المدير.',true);
  const a=edit?accountById(edit):null;
  $('account-modal-title').innerHTML=a?'<i class="fa-solid fa-sliders text-indigo-600"></i><span>تعديل بيانات الحساب</span>':'<i class="fa-solid fa-folder-plus text-indigo-600"></i><span>إضافة حساب فرعي جديد</span>';
  $('account-edit-id').value=edit;$('account-parent').innerHTML=parentOptions(edit);$('account-parent').value=a?.parentId||parentId;
@@ -305,6 +348,7 @@ async function writeAccountAndOpening(record,entry){
  for(const [store,row] of [['accounting_coa',record],['accounting_journal',entry]]){try{const cloud=parent.OscarCloudSync;if(cloud?.captureStoreChange){const ok=await cloud.captureStoreChange(store,row,{localUserWrite:true});if(!ok)S.warnings.push('قيد افتتاحي محفوظ محلياً؛ المزامنة تحتاج إلى مراجعة')}}catch(e){S.warnings.push('قيد افتتاحي محفوظ محلياً؛ قد تتطلب المزامنة إعادة محاولة')}try{parent.dispatchEvent(new CustomEvent('oscar:db-mutation',{detail:{storeName:store,value:row,action:'update'}}))}catch{}}
 }
 async function saveAccount(ev){
+ if($('account-edit-id').value&&!accountingActor())return showToast('تعديل الحساب من صلاحية المدير.',true);
  ev.preventDefault();const id=$('account-edit-id').value,old=id?accountById(id):null,parentId=$('account-parent').value,parentAcc=accountById(parentId),name=$('account-name').value.trim(),code=$('account-code').value.trim(),nature=$('account-nature').value,isGroup=$('account-group').value==='true',rawOpening=$('account-opening').value,opening=cents(rawOpening);
  if(!name||!code||!parentAcc?.isGroup)return showToast('الرجاء إدخال اسم الحساب ورقمه وحسابه الأب',true);
  if(S.accounts.some(a=>a.code===code&&a.id!==id))return showToast('رمز الحساب مستخدم بالفعل',true);
@@ -325,6 +369,7 @@ async function saveAccount(ev){
  }catch(e){showToast(e.message,true)}
 }
 async function deleteAccount(id){
+ if(!accountingActor())return showToast('حذف الحساب من صلاحية المدير.',true);
  const account=accountById(id);
  if(!account||account.system||account.dynamic)return;
  const branch=currentBranch();
@@ -333,6 +378,7 @@ async function deleteAccount(id){
  if(!await askConfirm('حذف حساب من الشجرة','حذف الحساب '+account.code+' - '+account.name+'؟'))return;
  try{
   if(branch!==currentBranch())throw Error('تغيّر الفرع. أعد المحاولة.');
+  const actor=requireAccountingManager();
   await writeAccountingChecked(['accounting_coa','accounting_journal','expenses','vouchers'],data=>{
    const latest=data.accounting_coa.find(row=>row.id===id);
    if(!accountingAlive(latest)||normalizeBranch(latest)!==branch)throw Error('الحساب غير موجود في الفرع الحالي.');
@@ -340,8 +386,11 @@ async function deleteAccount(id){
    const linked=accountDeleteReason(id,data);
    if(linked)throw Error(linked);
    const stamp=new Date().toISOString();
-   return [{storeName:'accounting_coa',type:'put',value:{...latest,deletedAt:stamp,updatedAt:stamp}}];
-  });
+   return [
+    {storeName:'accounting_coa',type:'put',value:{...latest,deletedAt:stamp,deletedBy:actor.id,deletedByName:actor.name,updatedAt:stamp}},
+    {storeName:'audit_logs',type:'put',value:accountingDeletion('accounting_account_delete',latest,actor,stamp,branch)}
+   ];
+  },['audit_logs']);
   await loadAll();showToast('تم حذف الحساب من شجرة الحسابات');
  }catch(error){showToast(error.message,true)}
 }
@@ -375,6 +424,7 @@ function showJournal(record=null,account=''){
 }
 function newJournal(account=''){showJournal(null,account)}
 function editJournal(id){
+ if(!accountingActor())return showToast('تعديل القيد من صلاحية المدير.',true);
  const record=(S.raw.accounting_journal||[]).find(row=>row.id===id);
  const blocked=journalEditReason(record,S.raw);
  if(blocked)return showToast(blocked,true);
@@ -400,13 +450,14 @@ async function saveJournal(){
  try{
   if(date>nowDay()&&date!==date10(original?.date)&&!await askConfirm('تاريخ القيد في المستقبل','هل تريد حفظ القيد بهذا التاريخ؟'))return;
   if(branch!==currentBranch())throw Error('تغيّر الفرع. افتح القيد من جديد.');
-  const stamp=new Date().toISOString(),runtime=parent.OscarActivation?.readRuntime?.(),actor=runtime?.account;
+  const stamp=new Date().toISOString(),actor=original?requireAccountingManager():null;
   const id=original?.id||'journal-'+uuid();
   await writeAccountingChecked(['settings','accounting_journal','accounting_coa'],data=>{
    const settings=accountingSettings(data);
    const periods=settings.financialYears||[];
    const latest=original?data.accounting_journal.find(row=>row.id===id):null;
    if(original){
+    requireAccountingManager();
     const blocked=journalEditReason(latest,data);
     if(blocked)throw Error(blocked);
     if(JSON.stringify(latest)!==JSON.stringify(original))throw Error('تغيّر القيد في جلسة أخرى. أعد فتحه قبل الحفظ.');
@@ -443,7 +494,31 @@ async function saveJournal(){
  }catch(error){showToast('فشل الحفظ: '+error.message,true)}
  finally{S.savingJournal=false;recalcJournal()}
 }
-async function reverseJournal(id){const orig=(S.raw.accounting_journal||[]).find(e=>e.id===id);if(!orig)return;const already=(S.raw.accounting_journal||[]).some(e=>e.reversalOf===id&&!e.deletedAt);if(already)return showToast('تم إنشاء قيد عكسي لهذه العملية بالفعل',true);if(!await askConfirm('تأكيد القيد العكسي','إنشاء قيد عكسي متوازن بدلاً من حذف القيد؟'))return;const newEntry={id:'journal-'+uuid(),branchId:currentBranch(),number:'RV-'+nowDay().replace(/-/g,'')+'-'+uuid().slice(0,6).toUpperCase(),date:nowDay(),description:'عكس القيد '+orig.number+' — '+orig.description,financialYearId:orig.financialYearId,source:'manual',reversalOf:id,createdAt:new Date().toISOString(),lines:orig.lines.map(l=>({accountId:l.accountId,debit:l.credit,credit:l.debit,note:'عكس — '+(l.note||'')}))};try{await writeRecord('accounting_journal',newEntry);await loadAll();showToast('تم إنشاء قيد عكسي دون فقدان تاريخ العمليات')}catch(e){showToast(e.message,true)}}
+async function deleteJournal(id){
+ if(!accountingActor())return showToast('حذف القيد من صلاحية المدير.',true);
+ const branch=currentBranch();
+ const original=(S.raw.accounting_journal||[]).find(row=>row.id===id);
+ const reason=journalEditReason(original,S.raw);
+ if(reason)return showToast(reason,true);
+ if(!await askConfirm('حذف القيد المحاسبي','إزالة أثر القيد '+original.number+' من الأرصدة مع حفظ تفاصيل عملية الحذف؟'))return;
+ try{
+  if(branch!==currentBranch())throw Error('تغيّر الفرع. أعد المحاولة.');
+  const actor=requireAccountingManager();
+  await writeAccountingChecked(['settings','accounting_journal'],data=>{
+   const latest=data.accounting_journal.find(row=>row.id===id);
+   const blocked=journalEditReason(latest,data);
+   if(blocked)throw Error(blocked);
+   if(normalizeBranch(latest)!==branch||JSON.stringify(latest)!==JSON.stringify(original))throw Error('تغيّر القيد. أعد فتحه.');
+   const stamp=new Date().toISOString();
+   return [
+    {storeName:'accounting_journal',type:'put',value:{...latest,deletedAt:stamp,deletedBy:actor.id,deletedByName:actor.name,updatedAt:stamp}},
+    {storeName:'audit_logs',type:'put',value:accountingDeletion('accounting_journal_delete',latest,actor,stamp,branch)}
+   ];
+  },['audit_logs']);
+  await loadAll();showToast('تم حذف القيد وتسجيل المسؤول وتاريخ الحذف.');
+ }catch(error){showToast(error.message,true)}
+}
+async function reverseJournal(id){if(!accountingActor())return;const orig=(S.raw.accounting_journal||[]).find(e=>e.id===id);const blocked=journalEditReason(orig,S.raw);if(blocked)return showToast(blocked,true);const already=(S.raw.accounting_journal||[]).some(e=>e.reversalOf===id&&!e.deletedAt);if(already)return showToast('تم إنشاء قيد عكسي لهذه العملية بالفعل',true);if(!await askConfirm('تأكيد القيد العكسي','إنشاء قيد عكسي متوازن بدلاً من حذف القيد؟'))return;const newEntry={id:'journal-'+uuid(),branchId:currentBranch(),number:'RV-'+nowDay().replace(/-/g,'')+'-'+uuid().slice(0,6).toUpperCase(),date:nowDay(),description:'عكس القيد '+orig.number+' — '+orig.description,financialYearId:orig.financialYearId,source:'manual',reversalOf:id,createdAt:new Date().toISOString(),lines:orig.lines.map(l=>({accountId:l.accountId,debit:l.credit,credit:l.debit,note:'عكس — '+(l.note||'')}))};try{await writeRecord('accounting_journal',newEntry);await loadAll();showToast('تم إنشاء قيد عكسي دون فقدان تاريخ العمليات')}catch(e){showToast(e.message,true)}}
 function bind(){
  document.querySelectorAll('[data-tab]').forEach(x=>x.addEventListener('click',()=>setTab(x.dataset.tab)));
  $('as-of').value=nowDay();$('as-of').addEventListener('change',render);$('fiscal-filter').addEventListener('change',render);$('coa-search').addEventListener('input',()=>{if(S.tab==='coa')render()});$('journal-search').addEventListener('input',render);$('origin-filter').addEventListener('change',render);
@@ -454,7 +529,8 @@ function bind(){
  $('account-parent').addEventListener('change',()=>{if(!$('account-edit-id').value){$('account-code').value=suggestCode($('account-parent').value);$('account-nature').value=accountById($('account-parent').value)?.nature||'debit'}});$('account-group').addEventListener('change',()=>{const hide=$('account-group').value==='true'||!!$('account-edit-id').value;$('account-opening').disabled=hide;$('opening-balance-wrapper').classList.toggle('opacity-40',hide);$('opening-balance-hint').hidden=hide});$('account-form').addEventListener('submit',saveAccount);
  $('add-je-line').addEventListener('click',()=>{addLine();recalcJournal()});$('je-lines').addEventListener('click',e=>{if(e.target.closest('[data-remove-line]')){if($('je-lines').children.length<3)return showToast('القيد يتطلب سطرين على الأقل',true);e.target.closest('tr').remove();recalcJournal()}});
  $('je-description').addEventListener('input',recalcJournal);$('je-date').addEventListener('change',recalcJournal);$('save-je').addEventListener('click',saveJournal);
- $('journal-body').addEventListener('click',e=>{const edit=e.target.closest('[data-editjournal]');if(edit)return editJournal(edit.dataset.editjournal);const b=e.target.closest('[data-reverse]');if(b)reverseJournal(b.dataset.reverse);if(e.target.closest('#journal-empty-add'))newJournal()});
+ $('accounting-delete-log').addEventListener('click',showAccountingDeletions);
+ $('journal-body').addEventListener('click',e=>{const source=e.target.closest('[data-accounting-source]');if(source&&accountingActor())return reportContext().openAccountingSource?.(source.dataset.accountingSource);const deletion=e.target.closest('[data-deletejournal]');if(deletion)return deleteJournal(deletion.dataset.deletejournal);const edit=e.target.closest('[data-editjournal]');if(edit)return editJournal(edit.dataset.editjournal);const b=e.target.closest('[data-reverse]');if(b)reverseJournal(b.dataset.reverse);if(e.target.closest('#journal-empty-add'))newJournal()});
  document.querySelectorAll('[data-print]').forEach(b=>b.addEventListener('click',()=>{document.body.classList.add(S.tab==='balance'?'print-balance':'print-trial');window.print()}));window.addEventListener('afterprint',()=>document.body.classList.remove('print-balance','print-trial'));
  $('data-menu-btn').addEventListener('click',()=>{$('data-menu-dropdown').hidden=!$('data-menu-dropdown').hidden});document.addEventListener('pointerdown',e=>{if(!$('data-menu-wrap').contains(e.target))$('data-menu-dropdown').hidden=true});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('confirm-modal').hidden)return $('confirm-cancel-btn').click();document.querySelectorAll('#account-modal,#journal-modal,#confirm-modal').forEach(m=>m.hidden=true);document.body.classList.remove('ct-modal-open')}});
@@ -611,6 +687,8 @@ function cashFlowReport(accounts,posted,period) {
 
 function salesReport(invoices,kind,start,end) {
  const byItem=kind.startsWith("item"),profit=kind.endsWith("Profit"),groups=new Map();
+ const origins=new Map(invoices.map(row=>[String(row.id),row]));
+ const products=new Map((S.raw.products||[]).map(row=>[String(row.id),row]));
  const add=(id,label,quantity,revenue,cost)=>{
   const group=groups.get(id)||{label,quantity:0,revenue:0,cost:0};
   group.quantity+=quantity;group.revenue+=revenue;group.cost+=cost;
@@ -621,9 +699,10 @@ function salesReport(invoices,kind,start,end) {
   if(invoice.deletedAt||invoice.isDeleted||["draft","cancelled","canceled"].includes(invoice.status)||!date||date>end||(start&&date<start))continue;
   const sign=invoice.type==="return"||invoice.isReturn||num(invoice.grandTotal)<0?-1:1;
   const lines=invoice.items||[];
-  const salesNet=Math.max(0,Math.abs(cents(invoice.grandTotal))-Math.abs(cents(invoice.taxTotal)));
+  const original=origins.get(String(invoice.originalInvoiceId||""));
+  const salesNet=cents(CashTopProfit.netRevenue(invoice,original));
   if(!byItem){
-   add(invoice.customerId||"walkin",invoice.customerName||"زبون عام",1*sign,salesNet*sign,Math.abs(costs(lines))*sign);
+   add(invoice.customerId||"walkin",invoice.customerName||"زبون عام",1*sign,salesNet*sign,costs(lines,invoice,products,origins)*sign);
    continue;
   }
   const amounts=lines.map(row=>Math.max(0,Math.abs(cents(num(row.unitPrice)*num(row.quantity)))-Math.abs(cents(row.discount))));
@@ -634,7 +713,7 @@ function salesReport(invoices,kind,start,end) {
    allocated+=amounts[index];
    const next=total?Math.round(allocatable*allocated/total):0;
    const key=(row.productId||row.productName||"غير محدد")+"|"+(row.unitId||row.unitName||"");
-   add(key,(row.productName||"صنف")+(row.unitName?" — "+row.unitName:""),Math.abs(num(row.quantity))*sign,(next-revenue)*sign,Math.abs(costs([row]))*sign);
+   add(key,(row.productName||"صنف")+(row.unitName?" — "+row.unitName:""),Math.abs(num(row.quantity))*sign,(next-revenue)*sign,cents(CashTopProfit.returnLineCost(row,products.get(String(row.productId||"")),CashTopProfit.returned(invoice)?CashTopProfit.matchOriginal(row,original):null))*sign);
    revenue=next;
   });
  }

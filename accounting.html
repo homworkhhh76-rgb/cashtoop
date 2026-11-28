@@ -28,7 +28,8 @@ body {font-family:var(--ct-interface-font, 'Cairo','Tajawal',sans-serif);backgro
 [hidden]{display:none!important}
 @media print{body{background-color:#fff!important}.no-print{display:none!important}.print-only{display:block!important}.print-shadow-none{box-shadow:none!important;border:1px solid #e2e8f0!important}}
 </style>
-<script src="./accounting.js?v=r38" defer></script>
+<script src="./profit-costs.js?v=r48" defer></script>
+<script src="./accounting.js?v=r52" defer></script>
 <link rel="stylesheet" href="./ct-google-translate.css?v=17">
 <script src="./ct-google-translate.js?v=17" defer></script>
 <style>
@@ -49,10 +50,16 @@ body {font-family:var(--ct-interface-font, 'Cairo','Tajawal',sans-serif);backgro
 .ct-ledger-link{color:#005a9e;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .ct-report-zero{display:inline-flex;gap:4px;align-items:center;font-size:12px;line-height:1.2}
 #report-note{font-size:13px;margin-top:8px;color:#445b6e}
-</style><link rel="stylesheet" href="./type-ios.css?v=r36" media="screen">
-</head>
+</style></head>
 <body class="min-h-screen antialiased selection:bg-indigo-100 selection:text-indigo-900 win10-accounting-body">
 <main class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
+  <!-- بطاقات مؤشرات مالية؛ نسخ نفس بناء المستخدم -->
+  <div class="no-print grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm flex items-center justify-between"><div><p class="text-xs font-semibold text-slate-500">إجمالي الأصول</p><p id="kpi-assets" class="text-lg sm:text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">0.00</p></div><div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg"><i class="fa-solid fa-building-columns"></i></div></div>
+    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm flex items-center justify-between"><div><p class="text-xs font-semibold text-slate-500">الخصوم وحقوق الملكية</p><p id="kpi-right" class="text-lg sm:text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">0.00</p></div><div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg"><i class="fa-solid fa-landmark"></i></div></div>
+    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm flex items-center justify-between"><div><p class="text-xs font-semibold text-slate-500">صافي الربح / الخسارة</p><p id="kpi-profit" class="text-lg sm:text-xl font-extrabold text-emerald-600 tabular-nums mt-0.5">0.00</p></div><div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg"><i class="fa-solid fa-chart-line"></i></div></div>
+    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm flex items-center justify-between"><div><p class="text-xs font-semibold text-slate-500">حالة التوازن المحاسبي</p><p id="kpi-balanced" class="text-sm sm:text-base font-extrabold text-emerald-600 mt-1 flex items-center gap-1.5"><i class="fa-solid fa-circle-check"></i> متوازنة 100%</p><span id="balance-diff-label" hidden></span></div><div id="kpi-balance-icon-box" class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg"><i class="fa-solid fa-check-double"></i></div></div>
+  </div>
   <!-- شريط التحكم: نفس كود المستخدم -->
   <div class="no-print bg-white rounded-2xl shadow-sm border border-slate-200/80 p-2.5 sm:p-3 mb-5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
     <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
@@ -63,6 +70,7 @@ body {font-family:var(--ct-interface-font, 'Cairo','Tajawal',sans-serif);backgro
       <button type="button" data-tab="reports" class="tab-btn px-4 py-2.5 text-sm font-semibold">التقارير المالية</button>
     </div>
     <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2">
+      <button type="button" id="accounting-delete-log" class="px-3 py-2 border text-xs font-bold no-print" hidden>سجل الحذف</button>
       <button type="button" id="new-account" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-bold rounded-xl transition shadow-sm"><i class="fa-solid fa-folder-plus text-indigo-300"></i><span>حساب فرعي جديد</span></button>
       <button type="button" id="new-journal" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold rounded-xl transition shadow-sm shadow-indigo-200"><i class="fa-solid fa-plus"></i><span>إضافة قيد محاسبي</span></button>
       <div class="relative" id="data-menu-wrap">
@@ -84,13 +92,6 @@ body {font-family:var(--ct-interface-font, 'Cairo','Tajawal',sans-serif);backgro
     </div>
   </div>
 
-  <!-- بطاقات مؤشرات مالية؛ نسخ نفس بناء المستخدم -->
-  <div class="no-print grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm flex items-center justify-between"><div><p class="text-xs font-semibold text-slate-500">إجمالي الأصول</p><p id="kpi-assets" class="text-lg sm:text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">0.00</p></div><div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg"><i class="fa-solid fa-building-columns"></i></div></div>
-    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm flex items-center justify-between"><div><p class="text-xs font-semibold text-slate-500">الخصوم وحقوق الملكية</p><p id="kpi-right" class="text-lg sm:text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">0.00</p></div><div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg"><i class="fa-solid fa-landmark"></i></div></div>
-    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm flex items-center justify-between"><div><p class="text-xs font-semibold text-slate-500">صافي الربح / الخسارة</p><p id="kpi-profit" class="text-lg sm:text-xl font-extrabold text-emerald-600 tabular-nums mt-0.5">0.00</p></div><div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg"><i class="fa-solid fa-chart-line"></i></div></div>
-    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm flex items-center justify-between"><div><p class="text-xs font-semibold text-slate-500">حالة التوازن المحاسبي</p><p id="kpi-balanced" class="text-sm sm:text-base font-extrabold text-emerald-600 mt-1 flex items-center gap-1.5"><i class="fa-solid fa-circle-check"></i> متوازنة 100%</p><span id="balance-diff-label" hidden></span></div><div id="kpi-balance-icon-box" class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg"><i class="fa-solid fa-check-double"></i></div></div>
-  </div>
   <div id="coverage-notice" class="no-print bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 rounded-xl mb-4 text-xs font-semibold leading-6" hidden></div>
 
   <!-- شجرة الحسابات -->
@@ -103,6 +104,11 @@ body {font-family:var(--ct-interface-font, 'Cairo','Tajawal',sans-serif);backgro
       <div class="overflow-x-auto"><table class="w-full text-right border-collapse"><thead><tr class="bg-slate-50 border-b border-slate-200 text-slate-500 text-xs font-bold uppercase"><th class="py-3.5 px-4 w-36">رمز الحساب</th><th class="py-3.5 px-4">اسم الحساب والتصنيف</th><th class="py-3.5 px-4 w-28 text-center">الطبيعة</th><th class="py-3.5 px-4 w-32 text-center hidden md:table-cell">النوع</th><th class="py-3.5 px-4 w-40 text-left">الرصيد الحالي</th><th class="py-3.5 px-4 w-36 text-center no-print">إجراءات</th></tr></thead><tbody id="coa-body" class="divide-y divide-slate-100 text-sm"></tbody></table></div>
     </div>
   </section>
+
+  <dialog id="accounting-delete-dialog" class="rounded-xl border p-4 max-w-[calc(100vw-2rem)] w-[620px] text-right" aria-labelledby="accounting-delete-title">
+    <div class="flex items-center justify-between gap-3 mb-3"><h2 id="accounting-delete-title" class="font-bold">سجل حذف الحسابات والقيود</h2><form method="dialog"><button class="px-3 py-2 border">إغلاق</button></form></div>
+    <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="border-b"><th class="p-2">العملية</th><th class="p-2">المسؤول</th><th class="p-2">تاريخ الحذف</th></tr></thead><tbody id="accounting-delete-rows"></tbody></table></div>
+  </dialog>
 
   <!-- القيود -->
   <section id="panel-journal" class="tab-view space-y-4" hidden>
