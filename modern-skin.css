@@ -1,0 +1,188 @@
+/* CashTop Emerald — modern visual skin (R62). Visual only: no layout, script or data changes.
+   Palette variables are plain (unlayered) so they override the Windows 10 tokens; shape and
+   surface rules live in an earlier layer with !important so they beat the theme's !important. */
+
+html.theme-win10{
+  --win-desktop:linear-gradient(145deg,#052e2b 0%,#0a5f54 55%,#12907d 100%);
+  --win-window:#eef3f2;--win-surface:#fff;--win-hover:#e4f4f0;--win-active:#cdebe4;
+  --win-border:#c5d5d1;--win-divider:#e0e9e7;
+  --win-text:#10231f;--win-muted:#587068;--win-disabled:#9bafa9;
+  --win-accent:#0b7a69;--win-accent-hover:#096556;--win-accent-active:#064c41;
+  --win-window-shadow:0 28px 70px rgb(5 46 43/30%),0 0 0 1px rgb(11 122 105/10%);
+  --win-menu-shadow:0 14px 34px rgb(5 46 43/18%),0 0 0 1px var(--win-divider);
+  --ctm-gold:#c9962b;
+  --ctm-card-shadow:0 1px 2px rgb(16 35 31/5%),0 10px 26px -14px rgb(16 35 31/16%);
+  --ctm-focus:0 0 0 3px rgb(11 122 105/18%);
+}
+
+@layer ct-modern{
+  /* Tailwind "violet" scale used all over the app → emerald */
+  html.theme-win10{
+    --color-violet-50:#effaf7!important;--color-violet-100:#e4f4f0!important;--color-violet-200:#cdebe4!important;
+    --color-violet-300:#8fd3c4!important;--color-violet-400:#3fb29d!important;--color-violet-500:#0b7a69!important;
+    --color-violet-600:#0b7a69!important;--color-violet-700:#096556!important;--color-violet-800:#064c41!important;
+    --color-violet-900:#053b33!important;--color-violet-950:#052e2b!important;
+  }
+  @media screen{
+    /* Header: white bar with an emerald→gold hairline on top */
+    .theme-win10 :is(#main-header,body>.top,.win10-portal>header,.win10-support .head,.win10-portal .top,body.win10-ledger>header){
+      background-color:#fff!important;
+      background-image:linear-gradient(90deg,var(--win-accent),var(--ctm-gold))!important;
+      background-size:100% 3px!important;background-repeat:no-repeat!important;background-position:top!important;
+      border-bottom:1px solid var(--win-divider)!important;
+      box-shadow:0 10px 24px -18px rgb(5 46 43/35%)!important;
+    }
+    .theme-win10 #main-header .ct-page-heading{font-weight:800!important;letter-spacing:0!important}
+    .theme-win10 #main-header .oscar-header-icon{border-radius:12px!important}
+    .theme-win10 #main-header .ct-nav-group>button{border-radius:10px!important;font-weight:600!important}
+    .theme-win10 #main-header .ct-nav-group>button:is(:hover,[aria-expanded="true"],.ct-nav-active){
+      background:var(--win-hover)!important;color:var(--win-accent-active)!important}
+
+    /* Cards and panels */
+    .theme-win10 :is(.card,.panel,.balance-card,.summary-card,.support-card,.osd-kpi,.osd-action,.oscar-product-card,
+      .ct-checkout-rail,.ct-products-cart,.ct-invoice-card,.dist-card,.dist-panel,.dist-table-wrap,.dist-tabs,
+      .waiter-v2-product,#products-table-container,#customers-table-card,.ct-scan-preview){
+      border-radius:16px!important;border:1px solid var(--win-divider)!important;box-shadow:var(--ctm-card-shadow)!important}
+    .theme-win10 :is(.osd-action,.oscar-product-card):hover{
+      box-shadow:0 14px 30px -16px rgb(11 122 105/38%)!important;border-color:#a9d8cf!important}
+    .theme-win10 :is(.osd-icon-tile,.osd-company-logo,.auth2-logo,.cash-bottom-center-icon,.ct-drawer-icon,.ct-drawer-brand>div){
+      border-radius:14px!important}
+    .theme-win10 .osd-kpi{border-inline-start:4px solid var(--win-accent)!important}
+    .theme-win10 :is(.osd-kpi-value,.ct-section-title){color:var(--win-accent-active)!important;font-weight:800!important}
+    .theme-win10 :is(.auth2-card,body.win10-support>.card){border-radius:26px!important}
+    .theme-win10 :is(.ct-loading-status,.oscar-toast,.toast){border-radius:14px!important}
+
+    /* Tailwind radius scale restored (the Windows theme flattened it to 0) */
+    .theme-win10 :is(main,#root,[role="dialog"]) :is(.rounded-sm,.rounded-md,.rounded):not(.rounded-full,svg){border-radius:8px!important}
+    .theme-win10 :is(main,#root,[role="dialog"]) .rounded-lg:not(.rounded-full,svg){border-radius:12px!important}
+    .theme-win10 :is(main,#root,[role="dialog"]) .rounded-xl:not(.rounded-full,svg){border-radius:16px!important}
+    .theme-win10 :is(main,#root,[role="dialog"]) .rounded-2xl:not(.rounded-full,svg){border-radius:20px!important}
+    .theme-win10 :is(main,#root,[role="dialog"]) .rounded-3xl:not(.rounded-full,svg){border-radius:26px!important}
+
+    /* Buttons */
+    .theme-win10 :is(button,input[type="submit"],input[type="button"],input[type="reset"],.btn,.pay-btn){
+      border-radius:10px!important;font-weight:600;transition:background-color .15s,border-color .15s,box-shadow .15s,transform .1s!important}
+    .theme-win10 button.rounded-full{border-radius:9999px!important}
+    .theme-win10 :is(button,.btn,.pay-btn):active:not(:disabled){transform:scale(.98)}
+    .theme-win10 :is([data-ct-sell],.ct-apply-payment,.ct-record-filter-apply,.auth2-primary,.dist-btn:not(.dist-secondary),
+      .btn.primary,button.primary,.pay-btn,button[class~="bg-violet-600"],button[class~="bg-violet-700"],
+      button[class~="bg-blue-600"],button[class~="bg-indigo-600"],input[type="submit"]):not(:disabled){
+      background-image:linear-gradient(180deg,#12907d,#0b7a69)!important;
+      box-shadow:0 6px 16px -8px rgb(11 122 105/70%)!important;border-color:#0a6b5c!important}
+    .theme-win10 :is([data-ct-sell],.ct-apply-payment,.ct-record-filter-apply,.auth2-primary,.dist-btn:not(.dist-secondary),
+      .btn.primary,button.primary,.pay-btn,button[class~="bg-violet-600"],button[class~="bg-violet-700"],
+      button[class~="bg-blue-600"],button[class~="bg-indigo-600"],input[type="submit"]):hover:not(:disabled){
+      background-image:linear-gradient(180deg,#0b7a69,#096556)!important}
+    .theme-win10 :is(.btn:not(.danger,.red),.ct-operation-actions>button,.ct-controls button,.ct-record-filter-cancel,
+      .ct-record-filter-trigger,.dist-secondary,.price-group-card-actions button,.auth2-outline,.auth2-file-button,
+      .amount-btn,button[class~="bg-white"][class~="border"]):not(:disabled){
+      box-shadow:0 1px 2px rgb(16 35 31/6%)!important}
+
+    /* Fields */
+    .theme-win10 :is(input:not([type]),input[type="text"],input[type="search"],input[type="number"],input[type="email"],
+      input[type="password"],input[type="tel"],input[type="url"],input[type="date"],input[type="time"],input[type="month"],
+      input[type="week"],input[type="datetime-local"],textarea,select,.searchable-dropdown-root>button,.auth2-select-trigger):not(.sr-only){
+      border-radius:10px!important;border-color:var(--win-border)!important}
+    .theme-win10 :is(input:not([type]),input[type="text"],input[type="search"],input[type="number"],input[type="email"],
+      input[type="password"],input[type="tel"],input[type="url"],input[type="date"],input[type="time"],input[type="month"],
+      input[type="week"],input[type="datetime-local"],textarea,select,.searchable-dropdown-root>button,.auth2-select-trigger):is(:focus,[aria-expanded="true"]){
+      box-shadow:var(--ctm-focus)!important}
+
+    /* Menus and dropdowns */
+    .theme-win10 :is(.ct-nav-menu,.searchable-dropdown-panel,.auth2-select-menu,.cash-action-menu,.ct-language-panel,[role="menu"]){
+      border-radius:16px!important;padding:6px!important;border-color:var(--win-divider)!important}
+    .theme-win10 :is(.ct-nav-menu>button,[id^="dropdown-opt-"],.auth2-select-options>button,.cash-action-menu>button,
+      .ct-language-panel>button,[role="menuitem"]){border-radius:10px!important}
+
+    /* Tables */
+    .theme-win10 :is(.ct-cart-columns,.dist-table th,.osd-table th,main thead th,main thead){
+      background:#f1f7f5!important;color:var(--win-muted)!important;font-weight:700!important}
+    .theme-win10 main tbody tr:hover{background:#f4faf8!important}
+    .theme-win10 .ct-row-selected{background:var(--win-active)!important;box-shadow:inset -4px 0 var(--win-accent)!important}
+
+    /* Dialogs (desktop window look → soft rounded sheets) */
+    .theme-win10.ct-win-desktop :is(.ct-modal-layer:not(.barcode-camera-overlay)>:is(div,section,form),
+      .oscar-employee-modal-panel,.expense-entry-modal,.expense-types-modal-panel,.dist-modal,.price-group-modal-panel,
+      .ct-payment-dialog,.ct-record-filter-dialog,.ct-filter-sheet,.cash-more-sheet,.ct-login-code>section,
+      .waiter-order-dialog,.waiter-confirm-dialog,.modal-root>.modal,.modal-back>.modal,dialog.modal,#full-cart-modal-box,#modal-sync-box){
+      border-radius:22px!important;border:0!important}
+    .theme-win10.ct-win-desktop :is(.ct-payment-dialog>header,.ct-record-filter-dialog>header,.price-group-modal-head,
+      .dist-modal-head,.waiter-dialog-header,.modal-head){border-radius:22px 22px 0 0!important;border-color:var(--win-divider)!important}
+    .theme-win10.ct-win-desktop :is(.ct-payment-dialog>footer,.ct-record-filter-dialog>footer,.ct-employee-footer,.dist-footer,
+      .modal-foot,.modal-actions,.waiter-dialog-footer,.ct-modal-layer>:is(div,form)>footer){
+      border-radius:0 0 22px 22px!important;border-color:var(--win-divider)!important}
+    .theme-win10.ct-win-desktop :is(.ct-payment-dialog>header button,.ct-record-filter-dialog>header>button,
+      .price-group-modal-head>button,.dist-modal-head>button,.modal-head>button){border-radius:10px!important}
+    .theme-win10.ct-win-desktop dialog.modal::backdrop{background:rgb(5 46 43/45%)!important}
+
+    /* Mobile bottom navigation */
+    .theme-win10 #mobile-bottom-nav.cash-bottom-nav{
+      background:#fff!important;border-radius:22px 22px 0 0!important;border-color:var(--win-divider)!important;
+      box-shadow:0 -10px 28px -16px rgb(5 46 43/35%)!important}
+    .theme-win10 .cash-bottom-item.active{background:var(--win-hover)!important;color:var(--win-accent-active)!important;border-radius:14px!important}
+    .theme-win10 :is(.ct-mobile-sale-head,.cash-bottom-center.active .cash-bottom-center-icon){
+      background-image:linear-gradient(135deg,#0a5f54,#12907d)!important}
+
+    .theme-win10 :is(.auth2-dropzone,.auth2-logo-preview,.auth2-drop-icon){border-radius:18px!important}
+    .theme-win10 :is(.auth2-file-button,.ct-login-code-icon,.auth2-outline,.auth2-primary){border-radius:12px!important}
+
+    /* Report dialogs that use fixed blue colours */
+    .ct-report-card,.ct-report-dialog{border-radius:16px!important;border-color:var(--win-divider)!important}
+    .ct-report-controls button{background:var(--win-accent)!important;border-color:var(--win-accent)!important;border-radius:10px!important}
+    .ct-report-controls :is(select,input){border-radius:10px!important;border-color:var(--win-border)!important}
+
+    /* Scrollbars */
+    .theme-win10 :is(.custom-scrollbar,.ct-nav-menu){scrollbar-color:#b4cdc8 transparent!important}
+    .theme-win10 :is(.custom-scrollbar,.ct-nav-menu)::-webkit-scrollbar-thumb{background:#b4cdc8!important;border-radius:9999px!important}
+  }
+}
+
+/* Unlayered, normal-weight touches */
+@media screen{
+  html.theme-win10 ::selection{background:#bfe8df;color:#053b33}
+  html.theme-win10 :focus-visible{outline-color:var(--win-accent)}
+}
+
+/* ===== Motion R62: one timing language, decorative loops removed ===== */
+html.theme-win10:root{
+  --ctm-ease:cubic-bezier(.22,1,.36,1);
+  --oscar-motion-fast:120ms;--oscar-motion-page:180ms;--oscar-motion-modal:220ms;
+  --oscar-motion-ease:cubic-bezier(.22,1,.36,1);--oscar-motion-spring:cubic-bezier(.22,1,.36,1);
+  --oscar-ui-fast:140ms;--oscar-ui-modal:220ms;
+}
+@keyframes ctm-page-in{from{opacity:0}}
+@keyframes ctm-sheet-in{from{opacity:0;translate:0 14px;scale:.985}}
+@keyframes ctm-pop-in{from{opacity:0;scale:.97}}
+@keyframes ctm-fade-in{from{opacity:0}}
+
+@layer ct-modern{
+  @media screen{
+    /* Pages: the stage only fades; the content choreography lives in page-entry-motion.js */
+    .oscar-page-stage{animation:ctm-page-in 180ms var(--ctm-ease) backwards!important;
+      will-change:auto!important;transform:none!important;filter:none!important}
+    /* Backdrops, dialogs, menus, sheets: same easing and length everywhere */
+    .oscar-ai-overlay,.oscar-employee-modal-overlay,.oscar-form-modal-overlay,.oscar-bounded-modal,
+    .barcode-camera-overlay,.fixed.inset-0,#full-cart-modal-backdrop{animation:ctm-fade-in 160ms var(--ctm-ease) backwards!important}
+    .ct-modal-layer>:is(div,section,form),.dist-modal,.ct-payment-dialog,.ct-record-filter-dialog,dialog.modal,
+    .modal-root>.modal,.modal-back>.modal,#full-cart-modal-box,.oscar-employee-modal-panel,.expense-entry-modal{
+      animation:ctm-pop-in 220ms var(--ctm-ease) backwards!important}
+    .cash-more-sheet,.ct-filter-sheet,.mobile-sidebar-panel{animation-timing-function:var(--ctm-ease)!important}
+    .cash-more-sheet,.ct-filter-sheet{animation:ctm-sheet-in 240ms var(--ctm-ease) backwards!important}
+    .searchable-dropdown-panel,[role="menu"],[role="listbox"],.cash-action-menu,.ct-nav-menu{
+      animation:ctm-pop-in 140ms var(--ctm-ease) backwards!important;transform-origin:top center}
+
+    /* Removed: decorative motion that carries no information */
+    .ct-person-face,.ct-person-eyes,.ct-person-smile{animation:none!important}
+    .osd-action:hover,.dist-quick button:hover,.auth2-primary:hover,.oscar-product-card:hover{transform:none!important}
+    .animate-ping,.animate-bounce,span[class*="rounded-full"].animate-pulse{animation:none!important}
+
+    /* Interaction feedback: short, only colour/shadow/press */
+    .theme-win10 :is(button,.btn,.pay-btn,input,select,textarea,.osd-action,.oscar-product-card,.ct-nav-group>button){
+      transition:background-color 140ms var(--ctm-ease),border-color 140ms var(--ctm-ease),color 140ms var(--ctm-ease),
+        box-shadow 180ms var(--ctm-ease),transform 120ms var(--ctm-ease)!important}
+    .theme-win10 :is(button,.btn,.pay-btn):active:not(:disabled){transform:scale(.98)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}
+  }
+}

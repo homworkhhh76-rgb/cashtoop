@@ -241,11 +241,18 @@ function calculate(){const entries=selectedEntries(),balances=Object.fromEntries
  return {entries,balances,journalDebit,journalCredit,assets,liabilities,equity,revenues,expenses,profit,right,diff:assets-right};
 }
 function sortedChildren(parentId){return S.accounts.filter(a=>a.parentId===parentId).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}))}
+let stopAccountingEntrance;
+function animateAccountingEntry(){
+ stopAccountingEntrance?.();
+ stopAccountingEntrance=window.CashTopPageMotion?.enter($('panel-'+S.tab));
+}
 function setTab(tab){
+ const changed=S.tab!==tab;
  S.tab=tab;
  document.querySelectorAll('[data-tab]').forEach(b=>{const active=b.dataset.tab===tab;b.className='tab-btn flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm '+(active?'font-bold transition-all bg-white text-indigo-700 shadow-sm':'font-semibold text-slate-600 hover:text-slate-900 transition-all')});
  for(const id of ['coa','journal','balance','trial','reports'])$('panel-'+id).hidden=id!==tab;
  document.body.classList.remove('print-balance','print-trial');render();
+ if(changed)animateAccountingEntry();
 }
 function render(){
  const f=calculate();S.balances=f.balances;
@@ -520,6 +527,7 @@ async function deleteJournal(id){
 }
 async function reverseJournal(id){if(!accountingActor())return;const orig=(S.raw.accounting_journal||[]).find(e=>e.id===id);const blocked=journalEditReason(orig,S.raw);if(blocked)return showToast(blocked,true);const already=(S.raw.accounting_journal||[]).some(e=>e.reversalOf===id&&!e.deletedAt);if(already)return showToast('تم إنشاء قيد عكسي لهذه العملية بالفعل',true);if(!await askConfirm('تأكيد القيد العكسي','إنشاء قيد عكسي متوازن بدلاً من حذف القيد؟'))return;const newEntry={id:'journal-'+uuid(),branchId:currentBranch(),number:'RV-'+nowDay().replace(/-/g,'')+'-'+uuid().slice(0,6).toUpperCase(),date:nowDay(),description:'عكس القيد '+orig.number+' — '+orig.description,financialYearId:orig.financialYearId,source:'manual',reversalOf:id,createdAt:new Date().toISOString(),lines:orig.lines.map(l=>({accountId:l.accountId,debit:l.credit,credit:l.debit,note:'عكس — '+(l.note||'')}))};try{await writeRecord('accounting_journal',newEntry);await loadAll();showToast('تم إنشاء قيد عكسي دون فقدان تاريخ العمليات')}catch(e){showToast(e.message,true)}}
 function bind(){
+ animateAccountingEntry();
  document.querySelectorAll('[data-tab]').forEach(x=>x.addEventListener('click',()=>setTab(x.dataset.tab)));
  $('as-of').value=nowDay();$('as-of').addEventListener('change',render);$('fiscal-filter').addEventListener('change',render);$('coa-search').addEventListener('input',()=>{if(S.tab==='coa')render()});$('journal-search').addEventListener('input',render);$('origin-filter').addEventListener('change',render);
  $('new-account').addEventListener('click',()=>openAccount());$('new-journal').addEventListener('click',()=>newJournal());$('journal-add-inside').addEventListener('click',()=>newJournal());$('reload-data').addEventListener('click',loadAll);

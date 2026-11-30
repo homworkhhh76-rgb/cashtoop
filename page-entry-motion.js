@@ -1,0 +1,123 @@
+(() => {
+  "use strict";
+  /* CashTop motion R62 — one choreography per page.
+     Order: toolbars → KPI cards → panels → list rows. Rows or cards that arrive later (data loaded
+     after the page opened) join the same sequence once. Only opacity/translate are animated. */
+
+  const EASE = "cubic-bezier(.22,1,.36,1)";
+  const DURATION = 300;
+  const GROUPS = [
+    {at: 0,   step: 30, max: 4, selector: [
+      ".ct-product-catalog-header", ".ct-products-search-row", ".ct-catalog-head", ".ct-pos-toolbar",
+      ".ct-sales-toolbar", ".ct-record-toolbar", ".ct-report-controls", ".ct-data-controls",
+      ".ct-mobile-tx-search", ".dist-toolbar", ".dist-actions", ".osd-period", ".osd-section-heading",
+      ".ct-section-title"].join(",")},
+    {at: 50,  step: 45, max: 8, selector: ".ct-kpi-card,.osd-kpi,.summary-card,.osd-action"},
+    {at: 110, step: 50, max: 5, selector: ".card,.panel,article,.support-card,.dist-card,.ct-checkout-rail,.ct-products-cart"},
+    {at: 150, step: 24, max: 12, selector: [
+      "tbody > tr", "#journal-body > *", ".ct-invoice-card", ".oscar-product-card",
+      ".ct-mobile-sale-line"].join(",")}
+  ];
+  const EXCLUDED = [
+    "[hidden]", "[aria-hidden='true']", "dialog", "[role='dialog']", ".fixed", ".ct-modal-layer",
+    ".ct-win-window", ".ct-mobile-camera", ".searchable-dropdown-panel", "iframe", "script", "style"
+  ].join(",");
+  const LIMIT = 48;               // total animated elements per page visit
+  const LATE_DATA_WINDOW = 2000;  // ms during which late data joins the choreography
+
+  function enter(root) {
+    if (!root || !Element.prototype.animate) return;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    if (reduced.matches) return;
+
+    const seen = new WeakSet();
+    let frame = 0, passes = 0, count = 0, live = true;
+
+    function visible(node, top, bottom) {
+      const rect = node.getBoundingClientRect();
+      return rect.height >= 12 && rect.width >= 20 && rect.bottom > top && rect.top < bottom &&
+        rect.right > 0 && rect.left < innerWidth;
+    }
+
+    function run() {
+      frame = 0;
+      if (!live || reduced.matches || document.hidden || !root.isConnected || count >= LIMIT) return;
+      const area = root.getBoundingClientRect();
+      const top = Math.max(0, area.top), bottom = Math.min(innerHeight, area.bottom);
+      const picked = new Set();
+      const jobs = [];
+      const late = passes > 0;
+
+      GROUPS.forEach(group => {
+        let index = 0;
+        for (const node of root.querySelectorAll(group.selector)) {
+          if (count + jobs.length >= LIMIT) break;
+          if (seen.has(node) || node.closest(EXCLUDED)) continue;
+          // A card that animates now carries its own header and rows with it.
+          let nested = false;
+          for (let p = node.parentElement; p && p !== root; p = p.parentElement) {
+            if (picked.has(p)) { nested = true; break; }
+          }
+          if (nested || !visible(node, top, bottom)) continue;
+          picked.add(node);
+          jobs.push({node, delay: (late ? 0 : group.at) + Math.min(index, group.max) * group.step});
+          index++;
+        }
+      });
+
+      // Measure first, animate after, so layout reads never interleave with animation starts.
+      for (const {node, delay} of jobs) {
+        seen.add(node);
+        count++;
+        node.animate(
+          [{opacity: 0, translate: "0 10px"}, {opacity: 1, translate: "0 0"}],
+          {duration: DURATION, delay, easing: EASE, fill: "backwards"}
+        );
+      }
+      passes++;
+    }
+
+    function schedule() { if (!frame && live && count < LIMIT) frame = requestAnimationFrame(run); }
+
+    // KPI numbers that change after first paint (loading → value) fade in place.
+    function valueChanged(records) {
+      for (const record of records) {
+        const target = record.target.nodeType === 3 ? record.target.parentElement : record.target;
+        const holder = target?.closest?.(".ct-kpi-card dd, .osd-kpi-value");
+        if (!holder || !holder.isConnected) continue;
+        const card = holder.closest(".ct-kpi-card,.osd-kpi") || holder;
+        if (!seen.has(card)) continue;           // first paint is handled by the entry sequence
+        const running = holder.getAnimations?.().length;
+        if (running) continue;
+        holder.animate([{opacity: .35, translate: "0 4px"}, {opacity: 1, translate: "0 0"}],
+          {duration: 240, easing: EASE});
+      }
+    }
+
+    run();
+    const added = new MutationObserver(records => {
+      if (records.some(r => [...r.addedNodes].some(n => n.nodeType === Node.ELEMENT_NODE))) schedule();
+    });
+    added.observe(root, {childList: true, subtree: true});
+    const stopLate = setTimeout(() => added.disconnect(), LATE_DATA_WINDOW);
+    const values = new MutationObserver(valueChanged);
+    values.observe(root, {characterData: true, subtree: true});
+
+    const cancel = () => root.getAnimations?.({subtree: true}).forEach(a => a.cancel());
+    reduced.addEventListener?.("change", cancel);
+    addEventListener("beforeprint", cancel);
+
+    return () => {
+      live = false;
+      clearTimeout(stopLate);
+      if (frame) cancelAnimationFrame(frame);
+      added.disconnect();
+      values.disconnect();
+      reduced.removeEventListener?.("change", cancel);
+      removeEventListener("beforeprint", cancel);
+      cancel();
+    };
+  }
+
+  window.CashTopPageMotion = {enter};
+})();
