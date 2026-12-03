@@ -390,10 +390,11 @@
   const svg=doc.createElementNS(ns,"svg"),path=doc.createElementNS(ns,"path");
   svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("fill","#ffd45b");svg.setAttribute("aria-hidden","true");
   for(const [key,value] of Object.entries({d:helpIconPath,stroke:"currentColor","stroke-width":"1.7","stroke-linecap":"round","stroke-linejoin":"round"}))path.setAttribute(key,value);
-  svg.append(path);button.append(svg);
+  svg.append(path);button.append(svg);button.hidden=true;button.style.display="none";
   return button;
  }
  function guideWindows(doc){
+  return; // R62: guide (bulb) buttons removed from windows
   for(const win of doc.querySelectorAll(windows)){
    const existing=helpButtons.get(win);
    if(sectionFor(win)==="pos"||win.closest("[data-ct-no-window-help], [data-ct-cart-guide-inline]")||win.querySelector("[data-ct-cart-guide-inline], [data-ct-inline-cart-guide]")){

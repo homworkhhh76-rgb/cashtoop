@@ -25,16 +25,16 @@
 <link rel="stylesheet" href="./ct-google-translate.css?v=17">
 <script src="./ct-google-translate.js?v=17" defer></script>
 </head>
-<body><div class="shell"><aside class="side"><div class="brand"><img src="./brand-logo.webp" alt=""><div><b>إدارة كاش توب</b><small>القاعدة الأم والتفعيل السحابي</small></div></div><div class="nav"><button class="active" data-jump="master">⌂ قاعدة الأم</button><button data-jump="databases">▦ قواعد الشركات</button><button data-jump="trials">◷ روابط الدخول التجريبي</button><button data-jump="companies">♙ الشركات والمفاتيح</button></div><div class="side-note">بيانات قواعد الشركات تُحفظ في القاعدة الأم داخل خزنة AES‑GCM مشفرة. توكن القاعدة الأم يبقى محلياً على جهاز الإدارة ولا يُكتب داخل ملفات المشروع.</div></aside><main class="main">
+<body><div class="shell"><aside class="side"><div class="brand"><img src="./brand-logo.webp" alt=""><div><b>إدارة كاش توب</b><small>القاعدة الأم والتفعيل السحابي</small></div></div><div class="nav"><button class="active" data-jump="master">⌂ قاعدة الأم</button><button data-jump="databases">▦ قواعد الشركات</button><button data-jump="companies">♙ الشركات والمفاتيح</button></div><div class="side-note">بيانات قواعد الشركات تُحفظ في القاعدة الأم داخل خزنة AES‑GCM مشفرة. توكن القاعدة الأم يبقى محلياً على جهاز الإدارة ولا يُكتب داخل ملفات المشروع.</div></aside><main class="main">
 <header class="top"><div><h1>مركز إدارة كاش توب</h1><p>إدارة قواعد Turso، مفاتيح الشركات وملفات الدخول المشفرة من مكان واحد.</p></div><div class="actions"><a class="btn" href="index.html">فتح البرنامج</a><button class="btn dark" id="refreshAll">↻ تحديث من السحابة</button></div></header>
 <div class="stats"><div class="stat"><small>قواعد البيانات</small><b id="statDatabases">0</b></div><div class="stat"><small>الشركات</small><b id="statCompanies">0</b></div><div class="stat"><small>مفاتيح نشطة</small><b id="statActive">0</b></div><div class="stat"><small>مفاتيح موقوفة</small><b id="statStopped">0</b></div></div>
 <div class="grid">
 <section class="card" id="master"><div class="card-title"><div><h2>قاعدة البيانات الأم + Cash Top AI</h2><small>تُحفظ إعدادات الإدارة محلياً على جهاز الأدمن. توكن القاعدة الأم لا ينزل للشركات، بينما مفتاح Cash Top AI ينزل داخل ملف دخول الشركة المشفر فقط.</small></div></div><div class="form-grid"><div class="field full"><label>رابط التطبيق لروابط الدخول</label><input id="appBaseUrl" type="url" dir="ltr" value="https://www.cashtoop.com/" placeholder="https://www.cashtoop.com/"></div><div class="field"><label>رابط Turso للقاعدة الأم</label><input id="masterUrl" dir="ltr" placeholder="libsql://master....turso.io"></div><div class="field"><label>توكن القاعدة الأم</label><input id="masterToken" dir="ltr" type="password" placeholder="Master auth token"></div><div class="field full"><label>مفتاح OpenRouter لـ Cash Top AI</label><div class="secret-row"><input id="aiApiKey" dir="ltr" type="password" autocomplete="off" placeholder="sk-or-v1-..."><button class="btn" type="button" id="toggleAIKey">إظهار</button></div><small>يُضاف تلقائياً إلى ملفات .mzauth الجديدة للمدير والموظفين، ولا يُحفظ داخل كود التطبيق العام.</small></div><div class="field"><label>نموذج Cash Top AI — الأرخص أولاً</label><div class="secret-row"><select id="aiModel" dir="ltr"><option value="google/gemini-2.5-flash:free">Gemini 2.5 Flash :free — مجاني (المطلوب)</option><option value="openrouter/free">OpenRouter Free Router — مجاني</option></select><button class="btn" type="button" id="refreshAIModels">↻ النماذج</button></div><small id="aiModelInfo">يتم تحميل قائمة OpenRouter وترتيبها حسب السعر، مع إبقاء النماذج المجانية أولاً.</small></div><div class="field"><label>مزود الذكاء الاصطناعي</label><input value="OpenRouter" disabled></div></div><div class="actions" style="margin-top:12px"><button class="btn primary" id="saveMaster">حفظ واختبار الاتصال</button><button class="btn danger" id="clearMaster">مسح المحفوظ محلياً</button></div><div class="status" id="masterStatus">لم يتم تحميل إعدادات القاعدة الأم بعد.</div></section>
 <section class="card" id="databases"><div class="card-title"><div><h2>قواعد الشركات المسجلة</h2><small>القاعدة الأم يمكن أن تحتوي على عدة قواعد، وكل قاعدة على عدة شركات.</small></div><button class="btn green" id="addDatabase">+ إضافة قاعدة</button></div><div class="table-wrap"><table class="table"><thead><tr><th>اسم القاعدة</th><th>المعرّف</th><th>الشركات</th><th>آخر تحديث</th><th>الإجراءات</th></tr></thead><tbody id="databasesBody"></tbody></table></div></section>
-<section class="card" id="trials"><div class="card-title"><div><h2>روابط الدخول التجريبي</h2><small>مدة التجربة تبدأ عند إنشاء الرابط. لإضافة قاعدة تجريبية فعّل «للتجريبي فقط» عند إضافة أو تعديل القاعدة.</small></div></div><form id="trialLinkForm"><div class="form-grid"><div class="field"><label>اسم الحساب التجريبي</label><input name="companyName" required placeholder="اسم الشركة أو العميل"></div><div class="field"><label>اسم المدير</label><input name="managerName" placeholder="مدير الحساب التجريبي"></div><div class="field full"><label>قاعدة بيانات التجريبي فقط</label><select id="trialDatabase" name="databaseId" required></select></div><div class="field"><label>المدة</label><input name="duration" type="number" min="1" step="1" value="60" required></div><div class="field"><label>وحدة المدة</label><select name="unit"><option value="minute">دقيقة</option><option value="hour">ساعة</option><option value="day">يوم</option></select></div></div><div class="actions" style="margin:16px 0"><button class="btn primary" type="submit">إنشاء رابط تجريبي</button></div></form><div id="trialResult" hidden><div class="field"><label>رابط الدخول المباشر</label><input id="trialLinkOutput" dir="ltr" readonly></div><p id="trialExpiry"></p><button class="btn" id="copyTrialResult" type="button">نسخ الرابط</button></div><div class="table-wrap"><table class="table"><thead><tr><th>الحساب</th><th>القاعدة</th><th>المدة</th><th>البداية</th><th>النهاية</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody id="trialsBody"></tbody></table></div></section>
+
 <section class="card" id="companies"><div class="card-title"><div><h2>الشركات ومفاتيح التفعيل</h2><small>إيقاف المفتاح يُنشر مباشرة إلى قاعدة الشركة.</small></div><div class="actions"><div class="db-filter"><select id="companyDbFilter"><option value="">كل القواعد</option></select></div><button class="btn green" id="addCompany">+ شركة جديدة</button></div></div><div class="table-wrap"><table class="table"><thead><tr><th>الشركة</th><th>المفتاح</th><th>القاعدة</th><th>المدير</th><th>الخطة</th><th>الحالة</th><th>الانتهاء</th><th>ملف الدخول</th><th>الإجراءات</th></tr></thead><tbody id="companiesBody"></tbody></table></div></section>
 </div></main></div>
-<div class="modal-root" id="databaseModal"><div class="modal"><div class="modal-head"><h3>إضافة قاعدة شركة</h3><button class="close" data-close>×</button></div><form id="databaseForm"><div class="modal-body"><input type="hidden" name="id"><div class="form-grid"><div class="field full"><label><input type="checkbox" name="trialOnly" style="width:auto"> للتجريبي فقط</label><small>لا تُستخدم هذه القاعدة لإنشاء الشركات العادية.</small></div><div class="field"><label>اسم القاعدة</label><input name="name" required placeholder="مثال: قاعدة غزة 01"></div><div class="field"><label>رابط Turso</label><input name="databaseURL" dir="ltr" required placeholder="libsql://....turso.io"></div><div class="field full"><label>توكن الكتابة والمزامنة — للمستخدمين</label><input name="authToken" dir="ltr" type="password" required placeholder="Turso read/write auth token"><small>هذا التوكن يدخل في ملف دخول الشركة ويستخدمه النظام للحفظ والمزامنة.</small></div><div class="field full"><label>توكن القراءة فقط — لبوابة العملاء</label><input name="readAuthToken" dir="ltr" type="password" required placeholder="Turso read-only auth token"><small>أنشئ توكن Read Only من Turso. لا تستخدم توكن الكتابة هنا. يتم تضمينه بشكل مشفر داخل ملف الدخول حتى يمكن إنشاء روابط العملاء.</small></div></div></div><div class="modal-foot"><button class="btn green" type="submit">حفظ القاعدة</button><button class="btn" type="button" data-close>إلغاء</button></div></form></div></div>
+<div class="modal-root" id="databaseModal"><div class="modal"><div class="modal-head"><h3>إضافة قاعدة شركة</h3><button class="close" data-close>×</button></div><form id="databaseForm"><div class="modal-body"><input type="hidden" name="id"><div class="form-grid"><div class="field"><label>اسم القاعدة</label><input name="name" required placeholder="مثال: قاعدة غزة 01"></div><div class="field"><label>رابط Turso</label><input name="databaseURL" dir="ltr" required placeholder="libsql://....turso.io"></div><div class="field full"><label>توكن الكتابة والمزامنة — للمستخدمين</label><input name="authToken" dir="ltr" type="password" required placeholder="Turso read/write auth token"><small>هذا التوكن يدخل في ملف دخول الشركة ويستخدمه النظام للحفظ والمزامنة.</small></div><div class="field full"><label>توكن القراءة فقط — لبوابة العملاء</label><input name="readAuthToken" dir="ltr" type="password" required placeholder="Turso read-only auth token"><small>أنشئ توكن Read Only من Turso. لا تستخدم توكن الكتابة هنا. يتم تضمينه بشكل مشفر داخل ملف الدخول حتى يمكن إنشاء روابط العملاء.</small></div></div></div><div class="modal-foot"><button class="btn green" type="submit">حفظ القاعدة</button><button class="btn" type="button" data-close>إلغاء</button></div></form></div></div>
 <div class="modal-root" id="employeeLinkModal"><div class="modal"><div class="modal-head"><h3>روابط الموظفين والمناديب</h3><button class="close" data-close>×</button></div><div class="modal-body" id="employeeLinkList"></div></div></div><div class="modal-root" id="companyModal"><div class="modal"><div class="modal-head"><h3 id="companyModalTitle">شركة جديدة</h3><button class="close" data-close>×</button></div><form id="companyForm"><div class="modal-body"><input type="hidden" name="id"><div class="form-grid"><div class="field"><label>اسم الشركة</label><input name="companyName" required></div><div class="field"><label>مفتاح الشركة</label><div class="secret-row"><input name="companyKey" dir="ltr" required><button class="btn" type="button" id="generateCompanyKey">توليد</button></div></div><div class="field"><label>قاعدة الشركة</label><select name="databaseId" required></select></div><div class="field"><label>اسم المدير</label><input name="managerName" required value="مدير النظام"></div><div class="field"><label>الخطة</label><select name="plan"><option value="lifetime">مدى الحياة</option><option value="pro">Pro</option><option value="custom">مخصص</option></select></div><div class="field"><label>الحالة</label><select name="status"><option value="active">نشط</option><option value="stopped">موقوف</option></select></div><div class="field"><label>تاريخ البدء</label><input name="startAt" type="date"></div><div class="field"><label>تاريخ الانتهاء — اتركه فارغاً لمدى الحياة</label><input name="endAt" type="date"></div></div><div class="status">ملف مدير الشركة يحتوي بشكل مشفر على بيانات قاعدة الشركة ومعرف الحساب. عند إصدار ملف مدير جديد من زر «تجديد الملف» يتم إلغاء صلاحية الملفات السابقة بعد المزامنة.</div></div><div class="modal-foot"><button class="btn green" type="submit">حفظ ونشر إلى قاعدة الشركة</button><button class="btn" type="button" data-close>إلغاء</button></div></form></div></div>
 <div class="toast" id="toast"></div>
 <script>(() => {
@@ -857,7 +857,6 @@
       const select = $("#companyForm select[name=databaseId]");
       select.innerHTML = '<option value="">اختر القاعدة...</option>' + databases.filter((d) => !d.trialOnly).map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("");
       renderCompanies();
-      renderTrials();
     }
     function renderCompanies() {
       const filter = $("#companyDbFilter").value, list = companies.filter((c) => !c.isTrialLink && (!filter || c.databaseId === filter));
@@ -933,8 +932,6 @@
     async function saveDatabase(fd) {
       const id = safe(fd.get("id")) || uid("DB"), existing = databases.find((x) => x.id === id), name = safe(fd.get("name")), databaseURL = safe(fd.get("databaseURL")), authToken = safe(fd.get("authToken")), readAuthToken = safe(fd.get("readAuthToken"));
       if (!name || !databaseURL || !authToken || !readAuthToken) throw new Error("أكمل رابط القاعدة وتوكن الكتابة وتوكن القراءة فقط للعملاء.");
-      if (fd.get("trialOnly") === "on" && companies.some((c) => c.databaseId === id && !c.isTrialLink)) throw Error("القاعدة مرتبطة بشركات عادية؛ اختر قاعدة منفصلة للتجريبي.");
-      if (fd.get("trialOnly") !== "on" && companies.some((c) => c.databaseId === id && c.isTrialLink)) throw Error("القاعدة مرتبطة بحسابات تجريبية وتبقى مخصصة للتجريبي.");
       const cfg = { databaseURL, authToken, table: "oscar_rtdb" };
       await A().tursoDirect.ensure(cfg);
       const readCfg = { databaseURL, authToken: readAuthToken, table: "oscar_rtdb" };
@@ -943,7 +940,7 @@
       } catch (e) {
         throw new Error("تعذر التحقق من توكن القراءة فقط: " + (e?.message || e));
       }
-      const vault = await A().sealObject({ databaseURL, authToken, readAuthToken }, masterDb().authToken), record = { id, name, vault, trialOnly: fd.get("trialOnly") === "on", hasCustomerReadToken: true, createdAt: existing?.createdAt || (/* @__PURE__ */ new Date()).toISOString(), updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
+      const vault = await A().sealObject({ databaseURL, authToken, readAuthToken }, masterDb().authToken), record = { id, name, vault, trialOnly: !!existing?.trialOnly, hasCustomerReadToken: true, createdAt: existing?.createdAt || (/* @__PURE__ */ new Date()).toISOString(), updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
       await A().tursoDirect.writeExact(masterDb(), `${root()}/databases/${id}`, record);
       await loadAll();
       return record;
@@ -953,7 +950,6 @@
       f.reset();
       f.elements.id.value = d?.id || "";
       f.elements.name.value = d?.name || "";
-      f.elements.trialOnly.checked = !!d?.trialOnly;
       if (d) {
         databaseCredentials(d.id).then((cfg) => {
           f.elements.databaseURL.value = cfg.databaseURL;
@@ -992,54 +988,6 @@
       await A().tursoDirect.writeExact(masterDb(), `${root()}/databases/${id}`, { deleted: true, id }, Date.now(), true);
       await loadAll();
     }
-    function renderTrials() {
-      const selector = $("#trialDatabase"), selected = selector.value || A().readMasterConfig()?.trialDatabaseId || "";
-      selector.innerHTML = '<option value="">اختر قاعدة مخصصة للتجريبي...</option>' + databases.filter((d) => d.trialOnly).map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("");
-      selector.value = selected;
-      const list = companies.filter((c) => c.isTrialLink);
-      $("#trialsBody").innerHTML = list.length ? list.map((c) => {
-        const expired = Date.now() >= Date.parse(c.endAt), stopped = c.status !== "active";
-        return `<tr><td>${esc(c.companyName)}</td><td>${esc(c.databaseName)}</td><td>${esc(c.trialDuration)} ${esc({ minute: "دقيقة", hour: "ساعة", day: "يوم" }[c.trialUnit] || "")}</td><td>${esc(new Date(c.startAt).toLocaleString("ar-EG"))}</td><td>${esc(new Date(c.endAt).toLocaleString("ar-EG"))}</td><td>${stopped ? "موقوف" : expired ? "منتهي" : "نشط"}</td><td><button class="btn" data-trial-copy="${esc(c.id)}" ${expired || stopped ? "disabled" : ""}>نسخ الرابط</button> <button class="btn danger" data-toggle-company="${esc(c.id)}" ${stopped ? "disabled" : ""}>إيقاف</button></td></tr>`;
-      }).join("") : '<tr><td colspan="7" class="empty">لا توجد روابط تجريبية</td></tr>';
-    }
-    async function copyTrialLink(id) {
-      const company = companies.find((c) => c.id === id);
-      if (!company || company.status !== "active" || Date.now() >= Date.parse(company.endAt)) throw Error("انتهت صلاحية هذا الرابط التجريبي.");
-      if (company.trialLinkVault) {
-        const saved = await A().openObject(company.trialLinkVault, masterDb().authToken);
-        const url = new URL(master().appBaseUrl || "https://www.cashtoop.com/");
-        url.hash = new URL(saved.url).hash;
-        if (!url.hash.startsWith("#code=")) {
-          await downloadCompany(company, false, "link");
-          return;
-        }
-        await navigator.clipboard.writeText(url.href);
-        toast("تم نسخ رابط التجربة");
-        return;
-      }
-      await downloadCompany(company, false, "link");
-    }
-    async function createTrialLink(fd) {
-      const databaseId = safe(fd.get("databaseId")), database = databases.find((d) => d.id === databaseId && d.trialOnly);
-      if (!database) throw Error("اختر قاعدة بيانات مخصصة للتجريبي فقط.");
-      const duration = Number(fd.get("duration")), unit = safe(fd.get("unit")), factor = { minute: 6e4, hour: 36e5, day: 864e5 }[unit];
-      if (!factor || !Number.isSafeInteger(duration) || duration < 1 || duration * factor > 366 * 864e5) throw Error("أدخل مدة صحيحة من دقيقة وحتى سنة.");
-      const now = Date.now(), startAt = new Date(now).toISOString(), endAt = new Date(now + duration * factor).toISOString();
-      const company = { id: uid("DEMO"), companyName: safe(fd.get("companyName")) || "حساب تجريبي", companyKey: uid("DEMO-KEY"), databaseId, databaseName: database.name, isTrialLink: true, trialDuration: duration, trialUnit: unit, plan: "demo", status: "active", startAt, endAt, createdAt: startAt, manager: { id: uid("MGR"), name: safe(fd.get("managerName")) || "مدير الحساب التجريبي", role: "مدير النظام", system: true, active: true, permissions: ["*"], authVersion: uid("AUTH"), authPolicyVersion: 2, createdAt: startAt } };
-      await saveCompanyRecord(company);
-      await publishCompany(company);
-      const raw = await databaseCredentials(databaseId), db = writeDatabaseConfig(raw), m = master();
-      const payload = { type: "company-manager", activationKey: company.companyKey, companyKey: company.companyKey, fileId: `manager_${company.manager.id}_${company.manager.authVersion}`, companyId: company.id, tenantId: company.id, companyName: company.companyName, status: "active", plan: "demo", isTrialLink: true, startAt, expiresAt: endAt, database: db, customerDatabase: customerReadDatabaseConfig(raw), appBaseUrl: m.appBaseUrl, rootPath: "oscar/companies", ai: m.ai || {}, account: { ...company.manager, branchId: "BR-MAIN" }, permissions: [] };
-      const url = await A().createActivationLink(payload, m.appBaseUrl, { copy: false });
-      company.trialLinkVault = await A().sealObject({ url }, masterDb().authToken);
-      await saveCompanyRecord(company);
-      A().saveMasterConfig({ ...m.database, ai: m.ai, appBaseUrl: m.appBaseUrl, trialDatabaseId: databaseId });
-      $("#trialResult").hidden = false;
-      $("#trialLinkOutput").value = url;
-      $("#trialExpiry").textContent = "ينتهي في " + new Date(endAt).toLocaleString("ar-EG");
-      await loadAll();
-      toast("تم إنشاء رابط الدخول التجريبي");
-    }
     async function openEmployeeLinks(id) {
       const company = companies.find((c) => c.id === id);
       if (!company) throw Error("الشركة غير موجودة.");
@@ -1072,21 +1020,6 @@
       }
     }
     function bind() {
-      $("#trialLinkForm").onsubmit = async (e) => {
-        e.preventDefault();
-        const button = e.submitter;
-        button.disabled = true;
-        try {
-          await createTrialLink(new FormData(e.currentTarget));
-        } catch (error) {
-          toast(error.message, "error");
-          await loadAll().catch(() => {
-          });
-        } finally {
-          button.disabled = false;
-        }
-      };
-      $("#copyTrialResult").onclick = () => navigator.clipboard.writeText($("#trialLinkOutput").value).then(() => toast("تم نسخ الرابط")).catch(() => toast("حدد الرابط وانسخه يدوياً", "error"));
       $("#saveMaster").onclick = () => saveMaster().then(() => toast("تم حفظ قاعدة الأم وإعدادات Cash Top AI.")).catch((e) => toast(e.message, "error"));
       $("#clearMaster").onclick = () => {
         A().clearMasterConfig();
@@ -1145,7 +1078,6 @@
         if (b.dataset.deleteDb) run(deleteDatabase(b.dataset.deleteDb));
         if (b.dataset.editCompany) openCompany(companies.find((x) => x.id === b.dataset.editCompany));
         if (b.dataset.employeeLinks) run(openEmployeeLinks(b.dataset.employeeLinks));
-        if (b.dataset.trialCopy) run(copyTrialLink(b.dataset.trialCopy));
         if (b.dataset.linkCompany) run(downloadCompany(companies.find((x) => x.id === b.dataset.linkCompany), false, "link"));
         if (b.dataset.copyCompany) run(downloadCompany(companies.find((x) => x.id === b.dataset.copyCompany), false, true));
         if (b.dataset.downloadCompany) run(downloadCompany(companies.find((x) => x.id === b.dataset.downloadCompany), false));

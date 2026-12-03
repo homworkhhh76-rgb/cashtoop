@@ -186,3 +186,110 @@ html.theme-win10:root{
     *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}
   }
 }
+
+/* Leftover hard-coded Windows blues → emerald */
+@layer ct-modern{@media screen{
+  .theme-win10 .ct-br-btn.blue,.theme-win10 .win10-accounting-body :is(.bg-indigo-600,.bg-indigo-700){background:var(--win-accent)!important;border-color:var(--win-accent)!important}
+  .theme-win10 .ct-br-btn.blue:hover,.theme-win10 .win10-accounting-body :is(.hover\:bg-indigo-700:hover,.hover\:bg-indigo-600:hover){background:var(--win-accent-hover)!important}
+  .theme-win10 :is(.ct-br-btn.selected,.ct-header-branch-link:hover,.ct-br-btn:hover){background:var(--win-hover)!important;border-color:var(--win-accent)!important;color:var(--win-accent-active)!important}
+  .theme-win10 .ct-br-card-icon{background:var(--win-active)!important;color:var(--win-accent-active)!important}
+  .theme-win10 .ct-br-input:focus,.theme-win10 .win10-accounting-body :is(input,select,textarea):focus-visible{border-color:var(--win-accent)!important;outline-color:var(--win-accent)!important}
+  .theme-win10 .win10-accounting-body .tab-btn.bg-white{border-color:var(--win-accent)!important;color:var(--win-accent-active)!important}
+}}
+
+/* ===== R62-b: clarity, numbers, fields, navigation ===== */
+html.theme-win10:root{
+  --color-slate-400:#6f808a;--color-slate-500:#52626c;--color-slate-600:#3e4c55;--color-slate-700:#2c3840;
+  --win-muted:#4d625b;
+}
+@layer ct-modern{ @media screen{
+  /* Guide (bulb) buttons are gone everywhere */
+  .ct-ui-help,.ct-ui-window-help,.ct-ui-cart-help,[data-ct-inline-cart-guide],[data-ct-pos-header-guide]{display:none!important}
+
+  /* Numbers: the monospace look is replaced by clean tabular figures of the interface font */
+  .font-mono,[class*="font-mono"],.ct-kpi-card bdi,.osd-kpi-value,.amt,td,th,.tabular-nums,
+  input[type="number"],input[inputmode="decimal"],input[inputmode="numeric"]{
+    font-family:var(--ct-interface-font,'Cairo',Tahoma,Arial,sans-serif)!important;
+    font-variant-numeric:lining-nums tabular-nums!important;font-feature-settings:"lnum" 1,"tnum" 1!important;
+    letter-spacing:0!important}
+  .font-mono{font-weight:700}
+  .ct-kpi-card dd bdi,.osd-kpi-value{font-weight:800!important;letter-spacing:-.01em!important}
+
+  /* Fields: larger, darker, easier to read and tap */
+  .theme-win10 :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="color"],[type="hidden"]),select,textarea){
+    font-size:15px!important;line-height:1.5!important;color:var(--win-text)!important;font-weight:600;min-height:42px;border-width:1px!important;
+    border-color:#b7c9c4!important;background-color:#fff!important}
+  .theme-win10 textarea{min-height:84px}
+  .theme-win10 :is(input,textarea)::placeholder{color:#8a9c96!important;font-weight:500;opacity:1}
+  .theme-win10 label,.theme-win10 :is(.text-xs,.text-\[11px\],.text-\[10px\]){font-weight:700}
+  .theme-win10 label{color:#33443f}
+  .theme-win10 .text-\[10px\]{font-size:11.5px!important}
+  .theme-win10 .text-\[11px\]{font-size:12px!important}
+  .theme-win10 :is(td,th){font-size:14px}
+
+  /* Mobile drawer: main sections that open into sub-sections */
+  .ct-drawer-nav{
+    display:flex;flex-direction:column;gap:7px;
+    padding:10px 12px 14px!important;
+  }
+  .ct-drawer-group{
+    flex:none;border:1px solid var(--win-divider);border-radius:13px;
+    background:var(--win-surface);overflow:hidden;
+  }
+  .theme-win10 .ct-drawer-group-toggle{
+    display:grid;grid-template-columns:32px minmax(0,1fr) 26px;
+    align-items:center;gap:9px;width:100%;min-height:48px;
+    padding:7px 9px!important;border:0!important;border-radius:0!important;
+    background:var(--win-surface)!important;color:var(--win-text)!important;
+    font-size:14px!important;font-weight:800!important;text-align:start;
+  }
+  .theme-win10 .ct-drawer-group-toggle:is(:hover,[aria-expanded="true"]){
+    background:var(--win-hover)!important;color:var(--win-accent-active)!important;
+  }
+  .ct-drawer-group-toggle:focus-visible{
+    outline:2px solid var(--win-accent);outline-offset:-3px;
+  }
+  .ct-drawer-section-icon{
+    display:grid;place-items:center;width:32px;height:32px;border-radius:9px;
+    background:var(--win-hover);color:var(--win-accent);
+  }
+  .ct-drawer-section-label,.ct-drawer-label{min-width:0;overflow-wrap:anywhere}
+  .ct-drawer-group-chevron{
+    justify-self:center;color:var(--win-muted);
+    transition:transform .18s var(--ctm-ease),color .18s var(--ctm-ease);
+  }
+  .ct-drawer-group-toggle[aria-expanded="true"] .ct-drawer-group-chevron{
+    transform:rotate(180deg);color:var(--win-accent);
+  }
+  .ct-drawer-submenu{padding:4px 7px 7px;padding-inline-start:16px;border-top:1px solid var(--win-divider)}
+  .ct-drawer-submenu[hidden]{display:none}
+  .theme-win10 .ct-drawer-submenu .ct-drawer-item{
+    min-height:43px;margin:2px 0!important;padding:5px 7px!important;
+    gap:8px!important;border:0!important;border-radius:8px!important;
+    color:var(--win-text);font-size:13px!important;font-weight:700!important;
+  }
+  .theme-win10 .ct-drawer-submenu .ct-drawer-item.is-active{
+    background:var(--win-accent)!important;color:#fff!important;box-shadow:none!important;
+  }
+  .theme-win10 .ct-drawer-submenu .ct-drawer-item.is-active .ct-drawer-icon{
+    background:rgb(255 255 255/18%)!important;color:#fff!important;
+  }
+  .theme-win10 .ct-drawer-submenu .ct-drawer-item.is-active .ct-drawer-icon svg{color:inherit!important}
+  .ct-drawer-badge{margin-inline-start:auto}
+  @media(prefers-reduced-motion:reduce){.ct-drawer-group-chevron{transition:none}}
+  @media(max-width:1023px){
+    .ct-accounts-toolbar{flex-wrap:wrap}
+    .ct-accounts-create-row{flex:0 0 100%}
+  }
+
+  .mobile-sidebar-panel{width:min(86vw,320px)!important;max-width:none!important}
+
+  /* Desktop menus */
+  .ct-desktop-nav .ct-nav-group>button{font-size:14px!important;padding:8px 12px!important}
+  .ct-nav-menu{min-width:240px!important}
+  .ct-nav-menu>button{font-size:14px!important;padding:10px 12px!important;gap:10px!important}
+  .ct-nav-menu>button.ct-selected{background:var(--win-hover)!important;color:var(--win-accent-active)!important;font-weight:800}
+
+  /* Dialog close buttons always sit in the header corner */
+  .expense-entry-modal>div:first-child{position:sticky;top:-20px;z-index:2;background:#fff;padding-bottom:6px}
+}}

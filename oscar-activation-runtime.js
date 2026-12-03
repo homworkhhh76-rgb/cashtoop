@@ -104,93 +104,12 @@
     if(!text){const raw=String(lastError?.message||lastError||'');if(/requested file|directory could not be found|notfound|not found/i.test(raw))throw new Error('تعذر الوصول إلى ملف التفعيل بعد اختياره من مدير الملفات. اختر الملف مرة أخرى من مجلد التنزيلات أو الملفات، وسيتم نسخه إلى الذاكرة فور اختياره.');throw new Error('تعذر قراءة ملف التفعيل أو أن الملف فارغ.');}
     activationFileTextCache.set(file,text);return text;
   }
-  const trialCodePattern=/^CTT1\.(trial-[a-f0-9-]{36})\.([a-f0-9]{64})$/;
-  async function trialRequest(action,credentials,extra={}){
-    const companyId=credentials.companyId,secret=credentials.companyKey||credentials.secret;
-    const cloud=globalThis.CashTopTrialCloud;
-    if(!cloud)throw Error('تعذّر تحميل إعداد الاتصال بقاعدة التجربة.');
-    return cloud.request({...extra,action,companyId,secret});
-  }
-  function trialPayload(credentials,access){
-    const companyKey=credentials.companyKey||credentials.secret;
-    return {app:APP_TAG,type:'company-manager',plan:'trial',trialApiVersion:1,status:'active',
-      companyId:access.companyId,tenantId:access.companyId,companyKey,activationKey:companyKey,companyName:access.trialProfile.companyName,
-      expiresAt:access.endAt,fileId:access.companyId+'-manager',account:access.manager,trialProfile:access.trialProfile,
-      trialLimits:{days:3,products:20,customers:20,warehouses:20,employees:20,categories:20,salesInvoices:20,purchaseInvoices:20}};
-  }
-  const LOCAL_TRIAL_VERSION=2;
-  const TRIAL_DURATION=3*86400000;
-  const trialIdPattern=/^local-trial-[a-f0-9-]{36}$/;
-  const isLocalTrial=payload=>payload?.trialApiVersion===LOCAL_TRIAL_VERSION;
-  function localTrialProfile(profile) {
-    const field=(name,limit)=>String(profile?.[name]||'').trim().slice(0,limit);
-    const clean={companyName:field('companyName',150),address:field('address',340),phone:field('phone',45),
-      phoneCode:field('phoneCode',10),currency:field('currency',3),currencySymbol:field('currencySymbol',8),
-      logo:field('logo',250000),createdAt:field('createdAt',30)};
-    if(!clean.companyName||!clean.address||!clean.phone||!(/^[A-Z]{3}$/).test(clean.currency))
-      throw Error('أكمل بيانات الشركة.');
-    if(clean.logo&&!(/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/).test(clean.logo))
-      throw Error('صيغة الشعار غير مدعومة.');
-    return clean;
-  }
-  function verifyLocalTrial(payload){
-    const id=payload?.companyId;
-    const created=Date.parse(payload?.trialProfile?.createdAt);
-    const expiry=Date.parse(payload?.expiresAt);
-    if(!isLocalTrial(payload)||payload.app!==APP_TAG||payload.plan!=='trial'||payload.type!=='company-manager'||
-       payload.status!=='active'||!trialIdPattern.test(id)||payload.tenantId!==id||
-       payload.fileId!==id+'-manager'||payload.account?.id!==id+'-manager'||
-       !(/^[a-f0-9]{64}$/).test(payload.companyKey)||payload.activationKey!==payload.companyKey||
-       !Number.isFinite(created)||created>Date.now()+60000||expiry!==created+TRIAL_DURATION)
-      throw Error('ملف الحساب التجريبي غير صالح.');
-    const profile=localTrialProfile(payload.trialProfile);
-    const name=profile.companyName;
-    return {
-      access:{status:'active',readOnly:expiry<=Date.now(),endAt:new Date(expiry).toISOString(),companyId:id,trialProfile:profile},
-      account:{id:id+'-manager',name:'مدير النظام',role:'admin',roleName:'مدير النظام',active:true,
-        authVersion:id,permissions:['*'],createdAt:profile.createdAt},
-      online:false,localOnly:true,companyName:name
-    };
-  }
-  async function createTrial(profile,credentials){
-    const {access}=await trialRequest('create',credentials,{profile});
-    const payload=trialPayload(credentials,access);
-    markVerified(payload,access);
-    const prepared=await prepareActivationDownload(payload);
-    return {prepared,code:'CTT1.'+credentials.companyId+'.'+credentials.secret};
-  }
-  const recentTrialChecks=new Map();
-  async function verifyTrial(payload){
-    const id=payload.companyId;
-    const cached=recentTrialChecks.get(id);
-    const now=Date.now();
-    let access;
-    if(cached?.secret===payload.companyKey&&cached.checked+15000>now&&Date.parse(cached.access.endAt)>now){
-      access=cached.access;
-    }else{
-      ({access}=await trialRequest('verify',payload));
-      if(recentTrialChecks.size>=12)recentTrialChecks.clear();
-      recentTrialChecks.set(id,{secret:payload.companyKey,access,checked:now});
-    }
-    if(access.manager.id!==payload.account?.id)throw Error('ملف المدير لا يطابق الحساب المسجل.');
-    markVerified(payload,access);
-    const current=readRuntime();
-    if(current?.companyKey===payload.companyKey)updateTrialExpiry(id,access.endAt);
-    return {access,account:access.manager,online:true};
-  }
+  const blockedPlan=p=>!!(p?.trialApiVersion||p?.isTrialLink||p?.plan==='trial');
+  const requireRegular=p=>{if(blockedPlan(p))throw Error('يتطلب الدخول اشتراكًا عاديًا.');return p};
   async function primeActivationFile(file){
     if(!file)return null;if(!/\.mzauth$/i.test(file.name||''))throw new Error('امتداد الملف غير معتمد. استخدم ملف .mzauth');
     const text=await readActivationFileText(file);
-    const trial=trialCodePattern.exec(text);
-    let payload;
-    if(trial){
-      const credentials={companyId:trial[1],secret:trial[2]};
-      const {access}=await trialRequest('verify',credentials);
-      if(recentTrialChecks.size>=12)recentTrialChecks.clear();
-      recentTrialChecks.set(credentials.companyId,{secret:credentials.secret,access,checked:Date.now()});
-      payload=trialPayload(credentials,access);
-      markVerified(payload,access);
-    }else payload=await unpackOpaque(text);
+    const payload=requireRegular(await unpackOpaque(text));
     activationFilePayloadCache.set(file,payload);return payload;
   }
   async function parseActivationFile(file){if(!file)throw new Error('اختر ملف التفعيل أولاً.');if(!/\.mzauth$/i.test(file.name||''))throw new Error('امتداد الملف غير معتمد. استخدم ملف .mzauth');const p=activationFilePayloadCache.get(file)||await primeActivationFile(file);if(!p.trialApiVersion&&p.expiresAt&&Date.now()>=new Date(p.expiresAt).getTime())throw Object.assign(new Error('انتهت صلاحية ملف التفعيل.'),{code:p.trialApiVersion?'TRIAL_EXPIRED':undefined});return p}
@@ -228,27 +147,14 @@
     if(!payload||payload.app!==APP_TAG)throw new Error('ملف التفعيل غير صالح.');
     const companyId=safe(payload.companyId||payload.tenantId),companyKey=safe(payload.companyKey||payload.activationKey);
     if(!companyId||!companyKey)throw new Error('ملف الشركة غير مكتمل.');
-    if(isLocalTrial(payload)){
-      const verified=verifyLocalTrial(payload);
-      payload={...payload,companyName:verified.companyName,trialProfile:verified.access.trialProfile,account:verified.account,
-        permissions:verified.account.permissions,database:{},customerDatabase:{},ai:{}};
-    }
-    const cfg=payload.database||{},customerCfg=payload.customerDatabase||{},aiCfg=payload.ai||{},runtime={activationKey:payload.activationKey,fileId:payload.fileId,type:payload.type,companyId,tenantId:companyId,companyKey,companyName:payload.companyName,account:payload.account||null,permissions:payload.permissions||payload.account?.permissions||[],status:payload.status||'active',plan:payload.plan||'lifetime',trialApiVersion:isLocalTrial(payload)?LOCAL_TRIAL_VERSION:payload.trialApiVersion===1?1:0,expiresAt:payload.expiresAt||'',subscriptionStart:payload.subscriptionStart||payload.startAt||payload.issuedAt||'',database:{databaseURL:safe(cfg.databaseURL),authToken:safe(cfg.authToken),table:safe(cfg.table||'oscar_rtdb')},customerDatabase:{databaseURL:safe(customerCfg.databaseURL||cfg.databaseURL),authToken:safe(customerCfg.authToken),table:safe(customerCfg.table||cfg.table||'oscar_rtdb')},trialProfile:clone(payload.trialProfile||{}),trialLimits:clone(payload.trialLimits||{}),ai:{provider:safe(aiCfg.provider||'openrouter')||'openrouter',apiKey:safe(aiCfg.apiKey),model:safe(aiCfg.model||'google/gemini-2.5-flash:free')||'google/gemini-2.5-flash:free'},rootPath:payload.rootPath||'oscar/companies',isTrialLink:!!payload.isTrialLink,appBaseUrl:normalizeAppUrl(payload.appBaseUrl),activatedAt:Date.now()};
+    requireRegular(payload);
+    const cfg=payload.database||{},customerCfg=payload.customerDatabase||{},aiCfg=payload.ai||{},runtime={activationKey:payload.activationKey,fileId:payload.fileId,type:payload.type,companyId,tenantId:companyId,companyKey,companyName:payload.companyName,account:payload.account||null,permissions:payload.permissions||payload.account?.permissions||[],status:payload.status||'active',plan:payload.plan||'lifetime',expiresAt:payload.expiresAt||'',subscriptionStart:payload.subscriptionStart||payload.startAt||payload.issuedAt||'',database:{databaseURL:safe(cfg.databaseURL),authToken:safe(cfg.authToken),table:safe(cfg.table||'oscar_rtdb')},customerDatabase:{databaseURL:safe(customerCfg.databaseURL||cfg.databaseURL),authToken:safe(customerCfg.authToken),table:safe(customerCfg.table||cfg.table||'oscar_rtdb')},trialProfile:clone(payload.trialProfile||{}),trialLimits:clone(payload.trialLimits||{}),ai:{provider:safe(aiCfg.provider||'openrouter')||'openrouter',apiKey:safe(aiCfg.apiKey),model:safe(aiCfg.model||'google/gemini-2.5-flash:free')||'google/gemini-2.5-flash:free'},rootPath:payload.rootPath||'oscar/companies',isTrialLink:!!payload.isTrialLink,appBaseUrl:normalizeAppUrl(payload.appBaseUrl),activatedAt:Date.now()};
     localStorage.setItem(RUNTIME_KEY,wrapText(JSON.stringify(runtime)));
     if(runtime.database.databaseURL&&runtime.database.authToken)saveDatabaseAccess(runtime.database,{companyId});
     window.dispatchEvent(new CustomEvent('oscar:activation-loaded',{detail:{...runtime,database:{...runtime.database,authToken:''},customerDatabase:{...runtime.customerDatabase,authToken:runtime.customerDatabase?.authToken?'***':''},ai:{...runtime.ai,apiKey:runtime.ai.apiKey?'***':''}}}));
     return runtime
   }
-  function updateTrialExpiry(companyId,expiresAt){
-    const current=readRuntime();
-    if(current?.trialApiVersion!==1||current.companyId!==companyId||current.expiresAt===expiresAt||!Number.isFinite(Date.parse(expiresAt)))return false;
-    current.expiresAt=expiresAt;
-    localStorage.setItem(RUNTIME_KEY,wrapText(JSON.stringify(current)));
-    markVerified(current,{endAt:expiresAt});
-    window.dispatchEvent(new Event('ct:trial-expiry-changed'));
-    return true;
-  }
-  function readRuntime(){try{const raw=localStorage.getItem(RUNTIME_KEY);return raw?JSON.parse(unwrapText(raw)):null}catch(_){return null}}
+  function readRuntime(){try{const raw=localStorage.getItem(RUNTIME_KEY);const session=raw?JSON.parse(unwrapText(raw)):null;return blockedPlan(session)?null:session}catch(_){return null}}
   function clearRuntime(){window.dispatchEvent(new Event('ct:logout'));localStorage.removeItem(RUNTIME_KEY)}
   function saveMasterConfig(cfg){const aiInput=cfg.ai||{},master={database:{databaseURL:safe(cfg.databaseURL),authToken:safe(cfg.authToken),table:safe(cfg.table||'oscar_rtdb')},ai:{provider:safe(cfg.aiProvider||aiInput.provider||'openrouter')||'openrouter',apiKey:safe(cfg.aiApiKey||aiInput.apiKey),model:safe(cfg.aiModel||aiInput.model||'google/gemini-2.5-flash:free')||'google/gemini-2.5-flash:free'},adminRootPath:cfg.adminRootPath||'oscar/admin',rootPath:cfg.rootPath||'oscar/companies',appBaseUrl:normalizeAppUrl(cfg.appBaseUrl),trialDatabaseId:safe(cfg.trialDatabaseId||readMasterConfig()?.trialDatabaseId),savedAt:Date.now()};if(!master.database.databaseURL||!master.database.authToken)throw new Error('بيانات قاعدة الأم غير مكتملة.');localStorage.setItem(MASTER_KEY,wrapText(JSON.stringify(master)));return master}
   function readMasterConfig(){try{const raw=localStorage.getItem(MASTER_KEY);return raw?JSON.parse(unwrapText(raw)):null}catch(_){return null}}
@@ -268,8 +174,7 @@
     throw new Error('تم إيقاف مفتاح الشركة من الإدارة العامة.');
   }
   async function verifyCompanyAccessRemote(payload){
-    if(isLocalTrial(payload))return verifyLocalTrial(payload);
-    if(payload?.trialApiVersion===1)return verifyTrial(payload);
+    requireRegular(payload);
     const db=payload?.database||readDatabaseAccess(payload?.companyId)||{},companyId=String(payload?.companyId||payload?.tenantId||'');
     if(!companyId||!db.databaseURL||!db.authToken)throw new Error('بيانات قاعدة الشركة غير متاحة.');
     const base=`oscar/companies/${encodeURIComponent(companyId)}`,access=unwrapRecord(await readExact(db,`${base}/access/company`,{ensureSchema:true}));
@@ -281,8 +186,7 @@
     return {access,online:true};
   }
   async function verifyPayloadRemote(payload){
-    if(isLocalTrial(payload))return verifyLocalTrial(payload);
-    if(payload?.trialApiVersion===1)return verifyTrial(payload);
+    requireRegular(payload);
     const db=payload.database||readDatabaseAccess(payload.companyId)||{},companyId=String(payload.companyId||payload.tenantId||'');if(!companyId||!db.databaseURL||!db.authToken)throw new Error('ملف التفعيل لا يحتوي على قاعدة شركة صالحة.');
     const base=`oscar/companies/${encodeURIComponent(companyId)}`,accessPath=`${base}/access/company`;let access=unwrapRecord(await readExact(db,accessPath,{ensureSchema:true}));
     if(!access)throw new Error('مفتاح الشركة غير مسجل في قاعدة الشركة.');if(String(access.companyKey||'').toUpperCase()!==String(payload.companyKey||payload.activationKey||'').toUpperCase())throw new Error('ملف التفعيل لا يطابق مفتاح الشركة.');assertCompanyAccessStatus(access);if(access.endAt&&Date.now()>=new Date(access.endAt).getTime())throw new Error('انتهت مدة تفعيل الشركة.');
@@ -324,18 +228,7 @@
     return {status:'active',endAt:payload.expiresAt||'',companyId,offlineLocal:true};
   }
   async function verifyPayload(payload,{allowOffline=true}={}){
-    if(isLocalTrial(payload))return verifyLocalTrial(payload);
-    if(payload?.trialApiVersion===1){
-      if(!Number.isFinite(Date.parse(payload.expiresAt)))throw Error('تاريخ الاشتراك التجريبي غير صالح.');
-      if(navigator.onLine!==false){
-        try{return await verifyTrial(payload)}catch(error){
-          if(!allowOffline||(error.status>=400&&error.status<500))throw error;
-        }
-      }
-      const cached=allowOffline?cachedVerification(payload):null;
-      if(!cached)throw Error('أول دخول للحساب التجريبي يحتاج إلى اتصال بالإنترنت.');
-      return {access:{status:'active',endAt:cached.expiresAt},online:false};
-    }
+    requireRegular(payload);
     if(payload?.expiresAt&&Date.now()>=Date.parse(payload.expiresAt))throw Error('انتهت مدة تفعيل الشركة.');
     if(navigator.onLine!==false){
       try{return await verifyPayloadRemote(payload)}
@@ -406,18 +299,6 @@
   }
 
   async function copyCurrentLoginLink(){const rt=readRuntime();if(!rt?.account)throw Error('سجّل الدخول أولاً.');
-    if(isLocalTrial(rt)){
-      const verified=verifyLocalTrial({...rt,app:APP_TAG});
-      const payload={...trialPayload(rt,{...verified.access,manager:verified.account}),trialApiVersion:LOCAL_TRIAL_VERSION};
-      const {opaque}=await makeFile(payload);
-      const url=new URL(location.href);
-      url.username='';url.password='';url.search='';url.hash='code='+encodeURIComponent(opaque);
-      await copyText(url.href);
-      return {url:url.href};
-    }
-    if(rt.trialApiVersion===1){
-      const url=new URL(location.href);url.search='';url.hash='code='+encodeURIComponent('CTT1.'+rt.companyId+'.'+rt.companyKey);
-      await copyText(url.href);return {url:url.href};
-    }const payload=buildRolePayload(rt.type||'employee',rt.account);const checked=await verifyPayloadRemote(payload);payload.account={...payload.account,...checked.account};payload.appBaseUrl=checked.access?.appBaseUrl||rt.appBaseUrl;payload.expiresAt=checked.access?.endAt||rt.expiresAt||'';payload.isTrialLink=!!rt.isTrialLink;return createActivationLink(payload);}
-  window.OscarActivation={updateTrialExpiry,createTrial,trialRequest,copyCurrentLoginLink,normalizeAppUrl,createActivationLink,resolveActivationLink,writeInitialRecords,version:3,copyActivationFile,makeFile,prepareActivationDownload,triggerPreparedActivationDownload,downloadActivationFile,primeActivationFile,readActivationFileText,parseActivationFile,activatePayload,readRuntime,clearRuntime,saveDatabaseAccess,readDatabaseAccess,saveMasterConfig,readMasterConfig,clearMasterConfig,sealObject,openObject,tursoDirect,verifyPayload,verifyPayloadRemote,verifyCompanyAccessRemote,cachedVerification,markVerified,buildRolePayload,prepareVerifiedRoleFile,prepareCompanyManagerFileRotation,rotateCompanyManagerFile,constants:{APP_TAG,RUNTIME_KEY,MASTER_KEY,LOCAL_DB_ACCESS_KEY,VERIFIED_KEY}};
+    const payload=buildRolePayload(rt.type||'employee',rt.account);const checked=await verifyPayloadRemote(payload);payload.account={...payload.account,...checked.account};payload.appBaseUrl=checked.access?.appBaseUrl||rt.appBaseUrl;payload.expiresAt=checked.access?.endAt||rt.expiresAt||'';payload.isTrialLink=!!rt.isTrialLink;return createActivationLink(payload);}
+  window.OscarActivation={copyCurrentLoginLink,normalizeAppUrl,createActivationLink,resolveActivationLink,writeInitialRecords,version:3,copyActivationFile,makeFile,prepareActivationDownload,triggerPreparedActivationDownload,downloadActivationFile,primeActivationFile,readActivationFileText,parseActivationFile,activatePayload,readRuntime,clearRuntime,saveDatabaseAccess,readDatabaseAccess,saveMasterConfig,readMasterConfig,clearMasterConfig,sealObject,openObject,tursoDirect,verifyPayload,verifyPayloadRemote,verifyCompanyAccessRemote,cachedVerification,markVerified,buildRolePayload,prepareVerifiedRoleFile,prepareCompanyManagerFileRotation,rotateCompanyManagerFile,constants:{APP_TAG,RUNTIME_KEY,MASTER_KEY,LOCAL_DB_ACCESS_KEY,VERIFIED_KEY}};
 })();

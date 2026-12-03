@@ -48,7 +48,7 @@
     '.dist-modal', '.price-group-modal-panel', '.product-editor-modal-panel',
     '.waiter-order-dialog', '.waiter-confirm-dialog', '.oscar-ai-panel',
     '.modal-root > .modal', '.modal-back > .modal', '#full-cart-modal-box', '#modal-sync-box',
-    'dialog[open]',
+    'dialog[open]:not(.mp)',
     ':is(.oscar-bounded-modal, .fixed.inset-0[class*="bg-black/"], .fixed.inset-0[class*="bg-slate-950/"]):not(.barcode-camera-overlay) > :is(div, section, form)[class*="rounded-"]:not(.mobile-sidebar-panel)'
   ].join(',');
   const paths = {

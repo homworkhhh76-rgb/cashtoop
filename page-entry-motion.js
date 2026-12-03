@@ -22,7 +22,7 @@
     "[hidden]", "[aria-hidden='true']", "dialog", "[role='dialog']", ".fixed", ".ct-modal-layer",
     ".ct-win-window", ".ct-mobile-camera", ".searchable-dropdown-panel", "iframe", "script", "style"
   ].join(",");
-  const LIMIT = 48;               // total animated elements per page visit
+  const LIMIT = 24;               // total animated elements per page visit
   const LATE_DATA_WINDOW = 2000;  // ms during which late data joins the choreography
 
   function enter(root) {
@@ -32,12 +32,6 @@
 
     const seen = new WeakSet();
     let frame = 0, passes = 0, count = 0, live = true;
-
-    function visible(node, top, bottom) {
-      const rect = node.getBoundingClientRect();
-      return rect.height >= 12 && rect.width >= 20 && rect.bottom > top && rect.top < bottom &&
-        rect.right > 0 && rect.left < innerWidth;
-    }
 
     function run() {
       frame = 0;
@@ -58,7 +52,11 @@
           for (let p = node.parentElement; p && p !== root; p = p.parentElement) {
             if (picked.has(p)) { nested = true; break; }
           }
-          if (nested || !visible(node, top, bottom)) continue;
+          if (nested) continue;
+          const rect = node.getBoundingClientRect();
+          if (rect.top >= bottom && node.matches("tbody > tr")) break;
+          if (rect.height < 12 || rect.width < 20 || rect.bottom <= top || rect.top >= bottom ||
+              rect.right <= 0 || rect.left >= innerWidth) continue;
           picked.add(node);
           jobs.push({node, delay: (late ? 0 : group.at) + Math.min(index, group.max) * group.step});
           index++;
