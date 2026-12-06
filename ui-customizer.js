@@ -393,25 +393,6 @@
   svg.append(path);button.append(svg);button.hidden=true;button.style.display="none";
   return button;
  }
- function guideWindows(doc){
-  return; // R62: guide (bulb) buttons removed from windows
-  for(const win of doc.querySelectorAll(windows)){
-   const existing=helpButtons.get(win);
-   if(sectionFor(win)==="pos"||win.closest("[data-ct-no-window-help], [data-ct-cart-guide-inline]")||win.querySelector("[data-ct-cart-guide-inline], [data-ct-inline-cart-guide]")){
-    existing?.remove();
-    continue;
-   }
-   if(win.closest('[data-ct-ui-tools],#ct-mobile-sidebar-overlay')||win.parentElement?.closest(windows)||!opened(win))continue;
-   if(existing?.isConnected)continue;
-   const heading=win.querySelector("h1,h2,h3,h4,legend");
-   const host=heading?.parentElement||win.firstElementChild||win;
-   const button=helpButton(doc,"ct-ui-help ct-ui-window-help");
-   button.setAttribute("aria-label","دليل استخدام هذه النافذة");
-   button.title="دليل الاستخدام";
-   button.onclick=event=>{event.stopPropagation();help(sectionFor(win),panelTitle(win)||"النافذة الحالية",win)};
-   host.append(button);helpButtons.set(win,button);
-  }
- }
  function corners(doc,marks){
   const ctx=observers.get(doc);
   if(!ctx)return;
@@ -456,7 +437,7 @@
   if(edit||Object.keys(overrides).length||doc.querySelector("[data-ct-ui-hidden],[data-ct-ui-renamed]")){
    for(const el of doc.querySelectorAll(editorTarget))apply(el,overrides,edit,marks);
   }
-  guideWindows(doc);
+
   if(edit||observers.get(doc)?.layer)corners(doc,marks);
  }
  function mount(doc){
@@ -468,15 +449,16 @@
     return record.type!=="childList"||[...record.addedNodes,...record.removedNodes].some(node=>!node.hasAttribute?.("data-ct-ui-tools"));
    }))return;
    if(editing()){schedule();return}
-   if(Object.keys(settings().elements).length){paint(doc);if(doc===document)frames();return}
-   const changedWindow=records.some(record=>record.type==="attributes"
-    ? record.attributeName==="hidden"||record.attributeName==="open"
-    : record.type==="childList"&&Array.from(record.addedNodes).some(node=>node.matches?.(windows+",iframe")||node.querySelector?.(windows+",iframe")));
-   if(changedWindow&&!helpFrames.has(doc))helpFrames.set(doc,requestAnimationFrame(()=>{
-    helpFrames.delete(doc);
-    if(doc!==document&&!doc.defaultView?.frameElement?.isConnected)return;
-    guideWindows(doc);
-    if(doc===document)frames();
+   if(Object.keys(settings().elements).length){
+    if(!helpFrames.has(doc))helpFrames.set(doc,requestAnimationFrame(()=>{
+     helpFrames.delete(doc);paint(doc);if(doc===document)frames();
+    }));
+    return;
+   }
+   if(doc!==document||helpFrames.has(doc))return;
+   const frameAdded=records.some(record=>record.type==="childList"&&Array.from(record.addedNodes).some(node=>node.matches?.("iframe")||node.querySelector?.("iframe")));
+   if(frameAdded)helpFrames.set(doc,requestAnimationFrame(()=>{
+    helpFrames.delete(doc);frames();
    }));
   });
   observers.set(doc,{...ctx,observer});

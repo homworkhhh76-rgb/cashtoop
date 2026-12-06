@@ -5,7 +5,7 @@
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#eef3f2",
+  "background_color": "#1e88e5",
   "theme_color": "#1e88e5",
   "lang": "ar",
   "dir": "rtl",

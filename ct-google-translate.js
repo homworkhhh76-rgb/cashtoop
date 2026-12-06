@@ -242,7 +242,7 @@
     }
   }
   function scheduleScan() {
-    if (!ready || scanTimer !== null) return;
+    if (currentLanguage==='ar' || !ready || scanTimer !== null) return;
     scanTimer = setTimeout(() => {scanTimer=null;scan(document);}, 25);
   }
   function enqueue(original, lang, gen) {
@@ -352,7 +352,7 @@
       pending.clear();waitingBatches.splice(0);
       loadFastCache(lang);
       updateDirection();
-      if (ready) scan(document); // synchronous: changes cannot paint in the old locale
+      if (ready) {observeTranslation();scan(document);} // synchronous: changes cannot paint in the old locale
       if (broadcast) try{channel?.postMessage({type:'language',lang});}catch(_){}
       try{window.dispatchEvent(new CustomEvent('ct:language-changed',{detail:{lang}}));}catch(_){}
     } else {
@@ -403,18 +403,20 @@
       if (!covered) scan(node);
     }
   }
+  function observeTranslation() {
+    if (observer) observer.disconnect();
+    if (currentLanguage === 'ar') return;
+    observer ||= new MutationObserver(scanAddedNodes);
+    observer.observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:TRANSLATABLE_ATTRS});
+  }
   function start() {
     if (ready) return;
     ready = true;
     updateDirection();
     // Hide the first non-Arabic paint until the full persisted offline cache
     // is read. The fast localStorage cache is already loaded synchronously.
-    scan(document);
-    observer = new MutationObserver(scanAddedNodes);
-    observer.observe(document.documentElement,{
-      subtree:true,childList:true,characterData:true,
-      attributes:true,attributeFilter:TRANSLATABLE_ATTRS
-    });
+    if (currentLanguage !== 'ar') scan(document);
+    observeTranslation();
     if (currentLanguage === 'ar') {
       releaseInitialPaint();
       loadDb();
