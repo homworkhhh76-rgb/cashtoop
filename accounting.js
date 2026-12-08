@@ -199,7 +199,7 @@ function buildAutomaticEntries(){
  const lines=[dr('1104',total-tax,'توريد بضاعة'),...(tax?[dr('1106',tax,'ضريبة مدخلات')]:[])];if(due)lines.push(cr(accountSupplier(p.supplierId),due,'مستحق للمورد'));lines.push(...distributePayments(p,paid,'credit'));
  push(makeEntry('purchases',p,'فاتورة مشتريات '+(p.invoiceNumber||''),lines,p.invoiceNumber))}
  for(const x of S.raw.expenses||[]){if(!isActive(x))continue;const amount=Math.abs(cents(x.amount));if(!amount)continue;
- push(makeEntry('expenses',x,'مصروف: '+(x.category||x.notes||'بدون تصنيف'),[dr(x.ledgerAccountId&&accountById(x.ledgerAccountId)?.category==='expense'?x.ledgerAccountId:expenseCode(x.category),amount),cr(accountCash(x.accountId),amount)],'EXP-'+String(x.id||'').slice(-9)))}
+ push(makeEntry('expenses',x,'مصروف: '+(x.category||x.notes||'بدون تصنيف'),[dr(x.ledgerAccountId&&accountById(x.ledgerAccountId)?.category==='expense'?x.ledgerAccountId:expenseCode(x.category),amount),cr(x.paymentMethod==="credit"?"2102":accountCash(x.accountId),amount)],'EXP-'+String(x.id||'').slice(-9)))}
  for(const v of S.raw.vouchers||[]){if(!isActive(v)||v.distributionManaged)continue;const amount=Math.abs(cents(v.amount));if(!amount)continue;
  const isReceipt=v.type==='receipt';let other='2104';if(v.partyType==='customer')other=accountCustomer(v.partyId);else if(v.partyType==='supplier')other=accountSupplier(v.partyId);else if(v.ledgerAccountId&&accountById(v.ledgerAccountId))other=v.ledgerAccountId;
  // Customer receipt: DR cash/CR receivable; supplier payment: DR payable/CR cash.

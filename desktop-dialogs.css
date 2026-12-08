@@ -1,0 +1,32 @@
+@layer ct-pos-reference {
+ @media screen and (min-width:1024px) {
+  :root :is(dialog,[role="dialog"],[role="alertdialog"],[popover],.ct-win-window,.window,.modal,.popup,.popover,
+    [class$="-modal"],[class*="-modal "],[class$="-modal-panel"],[class$="-dialog"],[class$="-sheet"],.modal-content,.modal-panel,.modal-box,.modal-card,
+    .auth2-select-menu,.cash-action-menu,.ct-card-menu,.ct-modern-picker-menu,.ct-nav-menu,.ct-product-actions-menu,.ct-supplier-voucher-menu,
+    .customer-actions-menu,.invoice-actions-menu,.searchable-dropdown-panel,.ct-create-pop,.ct-ui-popup),
+  :root :is(.ct-modal-layer,.overlay,.dist-overlay,[class$="-overlay"],[class*="-overlay "],[role="dialog"],.modal-backdrop,.modal-overlay) > :is(section,article,form,div),
+  :root :is(.ct-win-window,.modal-panel,.modal-content,dialog,.ct-modal-layer > div) > :is(header,footer,.native-modal-topbar,.ct-win-modal-head) {
+   border-radius:0!important;
+  }
+ }
+}
+
+/* The managed caption and body share one viewport rectangle at every zoom. */
+@layer ct-pos-reference {
+ @media screen {
+  html.ct-win-desktop .ct-win-modeless:not(dialog) > .ct-win-caption-controls,
+  html.ct-win-desktop .ct-win-window.ct-win-positioned:not([data-ct-win-state="minimized"]) {
+   position:fixed!important;inset:auto!important;left:var(--ct-win-left)!important;top:var(--ct-win-top)!important;
+   box-sizing:border-box!important;width:var(--ct-win-width)!important;min-width:0!important;max-width:none!important;
+   margin:0!important;translate:none!important;transform:none!important;transition:none!important;
+  }
+  html.ct-win-desktop .ct-win-modeless:not(dialog) > .ct-win-caption-controls {
+   height:32px!important;min-height:32px!important;max-height:32px!important;padding:0!important;
+   border:0!important;border-radius:0!important;background:#fff!important;opacity:1!important;
+  }
+  html.ct-win-desktop .ct-win-window.ct-win-positioned:not([data-ct-win-state="minimized"]) {
+   height:var(--ct-win-height)!important;min-height:0!important;max-height:none!important;
+   border-radius:0!important;background-color:#fff!important;
+  }
+ }
+}

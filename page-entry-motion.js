@@ -5,7 +5,7 @@
      after the page opened) join the same sequence once. Only opacity/translate are animated. */
 
   const EASE = "cubic-bezier(.22,1,.36,1)";
-  const DURATION = 300;
+  const DURATION = 220;
   const GROUPS = [
     {at: 0,   step: 30, max: 4, selector: [
       ".ct-product-catalog-header", ".ct-products-search-row", ".ct-catalog-head", ".ct-pos-toolbar",
@@ -22,7 +22,7 @@
     "[hidden]", "[aria-hidden='true']", "dialog", "[role='dialog']", ".fixed", ".ct-modal-layer",
     ".ct-win-window", ".ct-mobile-camera", ".searchable-dropdown-panel", "iframe", "script", "style"
   ].join(",");
-  const LIMIT = 24;               // total animated elements per page visit
+  const LIMIT = 18;               // total animated elements per page visit
   const LATE_DATA_WINDOW = 2000;  // ms during which late data joins the choreography
 
   function enter(root) {
@@ -31,6 +31,14 @@
     if (reduced.matches) return;
 
     const seen = new WeakSet();
+    const pageAnimations = new Set();
+    function animate(node, frames, options) {
+      const animation = node.animate(frames, options);
+      pageAnimations.add(animation);
+      const release = () => pageAnimations.delete(animation);
+      animation.onfinish = release;
+      animation.oncancel = release;
+    }
     let frame = 0, passes = 0, count = 0, live = true;
 
     function run() {
@@ -43,9 +51,10 @@
       const late = passes > 0;
 
       GROUPS.forEach(group => {
+        if (count + jobs.length >= LIMIT) return;
         let index = 0;
         for (const node of root.querySelectorAll(group.selector)) {
-          if (count + jobs.length >= LIMIT) break;
+          if (count + jobs.length >= LIMIT || index >= group.max) break;
           if (seen.has(node) || node.closest(EXCLUDED)) continue;
           // A card that animates now carries its own header and rows with it.
           let nested = false;
@@ -58,7 +67,7 @@
           if (rect.height < 12 || rect.width < 20 || rect.bottom <= top || rect.top >= bottom ||
               rect.right <= 0 || rect.left >= innerWidth) continue;
           picked.add(node);
-          jobs.push({node, delay: (late ? 0 : group.at) + Math.min(index, group.max) * group.step});
+          jobs.push({node, delay: late ? 0 : Math.min(160, group.at + index * group.step)});
           index++;
         }
       });
@@ -67,7 +76,7 @@
       for (const {node, delay} of jobs) {
         seen.add(node);
         count++;
-        node.animate(
+        animate(node,
           [{opacity: 0, translate: "0 10px"}, {opacity: 1, translate: "0 0"}],
           {duration: DURATION, delay, easing: EASE, fill: "backwards"}
         );
@@ -87,7 +96,7 @@
         if (!seen.has(card)) continue;           // first paint is handled by the entry sequence
         const running = holder.getAnimations?.().length;
         if (running) continue;
-        holder.animate([{opacity: .35, translate: "0 4px"}, {opacity: 1, translate: "0 0"}],
+        animate(holder,[{opacity: .35, translate: "0 4px"}, {opacity: 1, translate: "0 0"}],
           {duration: 240, easing: EASE});
       }
     }
@@ -101,7 +110,7 @@
     const values = new MutationObserver(valueChanged);
     values.observe(root, {characterData: true, subtree: true});
 
-    const cancel = () => root.getAnimations?.({subtree: true}).forEach(a => a.cancel());
+    const cancel = () => pageAnimations.forEach(a => a.cancel());
     reduced.addEventListener?.("change", cancel);
     addEventListener("beforeprint", cancel);
 

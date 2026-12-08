@@ -139,14 +139,14 @@
   }
 
   function place(element, left, top, width, height) {
-    element.style.setProperty('--ct-win-left', `${Math.round(left)}px`);
-    element.style.setProperty('--ct-win-top', `${Math.round(top)}px`);
-    element.style.setProperty('--ct-win-width', `${Math.round(width)}px`);
-    if (height !== undefined) element.style.setProperty('--ct-win-height', `${Math.round(height)}px`);
+    element.style.setProperty('--ct-win-left', `${left}px`);
+    element.style.setProperty('--ct-win-top', `${top}px`);
+    element.style.setProperty('--ct-win-width', `${width}px`);
+    if (height !== undefined) element.style.setProperty('--ct-win-height', `${height}px`);
   }
 
   function layout(win) {
-    const {panel, controls, state, position} = win;
+    const {panel, controls, state} = win;
     const bounds = viewportBounds();
     const edge = 6;
     const controlsWidth = 96;
@@ -162,6 +162,13 @@
       return;
     }
     let {left, top, width, height} = panel.getBoundingClientRect();
+    // Capture the native preferred size before switching from the overlay's
+    // flex layout to the same viewport coordinates used during dragging.
+    if (!native && state === 'normal' && !win.position && width > 0 && height > 0) {
+      win.position = {x:left, y:top, width, height};
+      panel.classList.add('ct-win-positioned');
+    }
+    const position = win.position;
     if (state === 'maximized') {
       left = edge;
       top = edge + insetTop;
@@ -174,11 +181,6 @@
       left = Math.max(edge, Math.min(position.x, bounds.width - width - edge));
       top = Math.max(edge + insetTop, Math.min(position.y, bounds.height - height - edge));
       place(panel, left, top, width, height);
-    } else if (!native) {
-      const initialTop = top - (win.offset || 0);
-      win.offset = Math.max(0, edge + insetTop - initialTop);
-      panel.style.setProperty('--ct-win-offset', `${win.offset}px`);
-      top = initialTop + win.offset;
     }
     place(controls, left, top - insetTop, width);
     if (state === 'normal') placeGrips(win, left, top - insetTop, width, height + insetTop);

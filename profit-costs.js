@@ -7,7 +7,23 @@
  const returned = row => row?.type==="return"||row?.isReturn===true||Number(row?.grandTotal)<0;
  function baseQuantity(row,product){
   const unit=product?.units?.find(item=>item.id===row?.unitId);
-  return amount(row?.baseQuantity)??qty(row)*factor(row?.conversionFactor??unit?.conversionToBase);
+  return amount(row?.baseQuantity)||qty(row)*factor(row?.conversionFactor??unit?.conversionToBase);
+ }
+ // Product-level cost is per base unit; unit-level cost is per selling unit.
+ function baseCost(product,unitId,fallback=0){
+  const units=Array.isArray(product?.units)?product.units:[];
+  const base=units.find(u=>String(u.id)===String(product?.baseUnitId))||units.find(u=>Number(u.conversionToBase)===1)||units[0];
+  const selected=units.find(u=>String(u.id)===String(unitId));
+  const candidates=[amount(product?.costPrice),amount(base?.costPrice)===null?null:amount(base.costPrice)/factor(base.conversionToBase),amount(selected?.costPrice)===null?null:amount(selected.costPrice)/factor(selected.conversionToBase),...units.map(u=>amount(u.costPrice)===null?null:amount(u.costPrice)/factor(u.conversionToBase)),amount(fallback)];
+  return candidates.find(v=>v!==null&&v>0)??0;
+ }
+ function unitCost(product,unit,fallback=0){return baseCost(product,unit?.id,Number(fallback)/factor(unit?.conversionToBase))*factor(unit?.conversionToBase);}
+ function isLegacyEstimate(row,product){
+  if(!product||row?.nonStock||row?.isNonStock||row?.isManufacturedMeal||row?.recipeConsumption?.length||row?.costConfirmedZero)return false;
+  // Version 2 did not record which free batch supplied a sale.
+  if(Number(row.costBasisVersion)===2 && product.fifoBatches?.some(lot=>lot.costConfirmedZero && Number(lot.unitCost)===0))return false;
+  const values=[row?.fifoCostTotal,row?.costPriceAtSale,row?.costPrice,row?.purchasePrice].map(amount);
+  return !values.some(v=>v>0)&&baseQuantity(row,product)>0&&baseCost(product,row?.unitId)>0;
  }
  function lineCost(row,product){
   const recipe=Array.isArray(row?.recipeConsumption)?row.recipeConsumption:[];
@@ -24,11 +40,16 @@
    // Some old rows multiplied the recorded sale-unit cost by the base quantity.
    if(line!==null&&!close(line,fromUnit)&&close(line,unit*baseQuantity(row,product)))return fromUnit;
   }
+  // A zero total must not mask a positive recorded sale-unit snapshot.
+  if(line===0&&fromUnit>0)return fromUnit;
+  const legacyUnit=[row?.costPrice,row?.purchasePrice].map(amount).find(value=>value>0);
+  if(!line&&!fromUnit&&legacyUnit&&!row?.costConfirmedZero)return legacyUnit*units;
+  if(isLegacyEstimate(row,product))return baseQuantity(row,product)*baseCost(product,row?.unitId);
   if(line!==null)return line;
   if(fromUnit!==null)return fromUnit;
   const legacy=amount(row?.costPrice??row?.purchasePrice);
   if(legacy!==null)return legacy*units;
-  return baseQuantity(row,product)*(amount(product?.costPrice)??0);
+  return baseQuantity(row,product)*baseCost(product,row?.unitId);
  }
  function invoiceCost(invoice,products,origins){
   const source=returned(invoice)?origins?.get(String(invoice.originalInvoiceId||"")):null;
@@ -74,15 +95,21 @@
     return priority(left)-priority(right)||new Date(left.receivedAt||0)-new Date(right.receivedAt||0);
    });
  }
- function take(lots,quantity,fallback){
-  let left=quantity,total=0;
+ function take(lots,quantity,fallback,evidence){
+  let left=quantity,total=0,freeQuantity=0;
   for(const lot of lots){
    if(left<=0)break;
    const available=Math.max(0,Number(lot.remainingBaseQty)||0);
    const used=Math.min(left,available);
-   total+=used*(amount(lot.unitCost)??fallback);
+   const recorded=amount(lot.unitCost);
+   // Older opening/reversal/import batches can contain a placeholder zero.
+   // A confirmed free purchase retains its real zero cost.
+   const cost=recorded===null||(recorded===0&&fallback>0&&!lot.costConfirmedZero)?fallback:recorded;
+   if(cost===0&&lot.costConfirmedZero)freeQuantity+=used;
+   total+=used*cost;
    lot.remainingBaseQty=available-used;left-=used;
   }
+  if(evidence)evidence.confirmedFree=quantity>0&&left<=0&&close(freeQuantity,quantity);
   return total+left*fallback;
  }
  function estimate(items,products,recipes,warehouse){
@@ -99,15 +126,15 @@
    const product=byProduct.get(row.productId),base=qty(row)*factor(row.conversionFactor);
    const recipe=byRecipe.get(row.productId);
    const ingredients=recipe?.ingredients||recipe?.items||[];
-   if(!ingredients.length)return sum+consume(product,base,(amount(row.costPriceAtSale)??0)/factor(row.conversionFactor));
+   if(!ingredients.length)return sum+consume(product,base,baseCost(product,row.unitId,(amount(row.costPriceAtSale)??0)/factor(row.conversionFactor)));
    for(const part of ingredients){
     const material=byProduct.get(part.ingredientProductId||part.productId);
     const unit=material?.units?.find(item=>item.id===(part.ingredientUnitId||part.unitId));
     const needed=base*baseQuantity({...part,conversionFactor:part.conversionFactor??unit?.conversionToBase},material);
-    sum+=consume(material,needed,(amount(material?.costPrice)??((amount(unit?.costPrice)??0)/factor(unit?.conversionToBase))));
+    sum+=consume(material,needed,baseCost(material,unit?.id));
    }
    return sum;
   },0);
  }
- globalThis.CashTopProfit={lineCost,invoiceCost,returnLineCost,matchOriginal,netRevenue,returned,layers,take,estimate};
+ globalThis.CashTopProfit={baseCost,unitCost,isLegacyEstimate,lineCost,invoiceCost,returnLineCost,matchOriginal,netRevenue,returned,layers,take,estimate};
 })();
