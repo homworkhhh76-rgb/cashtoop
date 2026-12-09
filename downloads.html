@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مزامنة تلقائية عبر Google Drive</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f3f4f6;
+      margin: 0;
+      padding: 20px;
+      color: #111827;
+    }
+    .box {
+      max-width: 680px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.07);
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .status {
+      font-size: 0.88rem;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #f3f4f6;
+      color: #374151;
+      font-weight: 600;
+    }
+    .status.syncing { background: #fef3c7; color: #92400e; }
+    .status.done { background: #dcfce7; color: #166534; }
+    .status.err { background: #fee2e2; color: #991b1b; }
+    button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-login { background: #1d4ed8; color: #fff; }
+    .btn-now { background: #059669; color: #fff; display: none; }
+    .btn-logout { background: #ef4444; color: #fff; display: none; }
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 220px;
+      margin-top: 16px;
+      padding: 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      font-family: monospace;
+      font-size: 0.95rem;
+    }
+    .meta {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: #6b7280;
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="top">
+      <div>
+        <div id="userTitle" style="font-weight: 700; font-size: 1.05rem;">غير مسجل دخول</div>
+        <div id="userEmail" style="font-size: 0.85rem; color: #6b7280;">سجّل الدخول بحساب Google للمزامنة التلقائية</div>
+      </div>
+      <div class="status" id="syncStatus">في انتظار تسجيل الدخول</div>
+    </div>
+
+    <div style="margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap;">
+      <button class="btn-login" id="loginBtn">تسجيل الدخول بواسطة Google</button>
+      <button class="btn-now" id="syncNowBtn">تحديث الآن</button>
+      <button class="btn-logout" id="logoutBtn">تسجيل الخروج</button>
+    </div>
+
+    <textarea id="appData" placeholder="اكتب بياناتك هنا... سيتم رفعها تلقائيًا وتحديثها على جهازك الثاني مباشرة" disabled></textarea>
+    <div class="meta" id="lastSyncInfo">آخر مزامنة: لا يوجد</div>
+  </div>
+
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script>
+    const CLIENT_ID = "825468166501-hnk6ho6rjb7f3j0dfju09fffqul8uded.apps.googleusercontent.com";
+    const SCOPE = "https://www.googleapis.com/auth/drive.file openid email profile";
+    const FILE_NAME = "cashtoop_auto_sync.json";
+
+    let accessToken = null;
+    let tokenClient = null;
+    let driveFileId = null;
+    let lastKnownTimestamp = 0;
+    let uploadTimer = null;
+    let pollTimer = null;
+    let isUploading = false;
+
+    const loginBtn = document.getElementById("loginBtn");
+    const syncNowBtn = document.getElementById("syncNowBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const appData = document.getElementById("appData");
+    const userTitle = document.getElementById("userTitle");
+    const userEmail = document.getElementById("userEmail");
+    const syncStatus = document.getElementById("syncStatus");
+    const lastSyncInfo = document.getElementById("lastSyncInfo");
+
+    function setStatus(text, type = "") {
+      syncStatus.textContent = text;
+      syncStatus.className = "status " + type;
+    }
+
+    // البحث عن ملف المزامنة في Google Drive
+    async function findSyncFile() {
+      const q = encodeURIComponent(`name='${FILE_NAME}' and trashed=false`);
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`, {
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+      if (res.status === 401) throw new Error("انتهت الجلسة، أعد تسجيل الدخول");
+      if (!res.ok) throw new Error("تعذر الوصول إلى Google Drive");
+      const data = await res.json();
+      const file = data.files?.[0] || null;
+      if (file) driveFileId = file.id;
+      return file;
+    }
+
+    // رفع البيانات تلقائيًا إلى Google Drive
+    async function pushToDrive() {
+      if (!accessToken) return;
+      try {
+        isUploading = true;
+        setStatus("جاري الرفع تلقائيًا...", "syncing");
+
+        if (!driveFileId) {
+          await findSyncFile();
+        }
+
+        const now = Date.now();
+        const payload = JSON.stringify({
+          updatedAt: now,
+          content: appData.value
+        });
+
+        const form = new FormData();
+        form.append(
+          "metadata",
+          new Blob([JSON.stringify({ name: FILE_NAME, mimeType: "application/json" })], { type: "application/json" })
+        );
+        form.append("file", new Blob([payload], { type: "application/json" }));
+
+        const url = driveFileId
+          ? `https://www.googleapis.com/upload/drive/v3/files/${driveFileId}?uploadType=multipart`
+          : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart";
+
+        const res = await fetch(url, {
+          method: driveFileId ? "PATCH" : "POST",
+          headers: { Authorization: `Bearer ${accessToken}` },
+          body: form
+        });
+
+        if (!res.ok) throw new Error("فشل رفع النسخة");
+        const savedFile = await res.json();
+        if (savedFile.id) driveFileId = savedFile.id;
+
+        lastKnownTimestamp = now;
+        localStorage.setItem("local_sync_cache", payload);
+        setStatus("تمت المزامنة ✓", "done");
+        lastSyncInfo.textContent = "آخر رفع تلقائي: " + new Date(now).toLocaleTimeString();
+      } catch (err) {
+        setStatus(err.message, "err");
+      } finally {
+        isUploading = false;
+      }
+    }
+
+    // جلب أحدث نسخة تلقائيًا من Google Drive (إذا تغيرت من جهاز ثانٍ)
+    async function pullFromDrive(silent = false) {
+      if (!accessToken || isUploading) return;
+      try {
+        if (!silent) setStatus("جاري التحقق من التحديثات...", "syncing");
+
+        const file = await findSyncFile();
+        if (!file) {
+          if (!silent) setStatus("جاهز للمزامنة", "done");
+          return;
+        }
+
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`, {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        });
+        if (!res.ok) throw new Error("تعذر قراءة النسخة");
+
+        const data = await res.json();
+        const remoteTime = Number(data.updatedAt || 0);
+
+        if (remoteTime > lastKnownTimestamp) {
+          lastKnownTimestamp = remoteTime;
+          appData.value = data.content ?? "";
+          localStorage.setItem("local_sync_cache", JSON.stringify(data));
+          setStatus("تم تنزيل التحديث ✓", "done");
+          lastSyncInfo.textContent = "آخر تنزيل من السحابة: " + new Date(remoteTime).toLocaleTimeString();
+        } else if (!silent) {
+          setStatus("بياناتك محدثة ✓", "done");
+        }
+      } catch (err) {
+        if (!silent) setStatus(err.message, "err");
+      }
+    }
+
+    // رفع تلقائي بعد التوقف عن التعديل بـ 1.2 ثانية
+    appData.addEventListener("input", () => {
+      clearTimeout(uploadTimer);
+      setStatus("جاري الحفظ...", "syncing");
+      uploadTimer = setTimeout(pushToDrive, 1200);
+    });
+
+    syncNowBtn.addEventListener("click", () => pullFromDrive(false));
+
+    loginBtn.addEventListener("click", () => {
+      if (!window.google?.accounts?.oauth2) {
+        setStatus("مكتبة Google غير محملة", "err");
+        return;
+      }
+
+      if (!tokenClient) {
+        tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: CLIENT_ID,
+          scope: SCOPE,
+          callback: async (resp) => {
+            if (resp.error) {
+              setStatus("فشل تسجيل الدخول: " + resp.error, "err");
+              return;
+            }
+
+            accessToken = resp.access_token;
+            loginBtn.style.display = "none";
+            syncNowBtn.style.display = "inline-block";
+            logoutBtn.style.display = "inline-block";
+            appData.disabled = false;
+
+            const userRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+              headers: { Authorization: `Bearer ${accessToken}` }
+            });
+            if (userRes.ok) {
+              const user = await userRes.json();
+              userTitle.textContent = user.name || "مستخدم Google";
+              userEmail.textContent = user.email || "";
+            }
+
+            // جلب آخر نسخة فور الدخول، ثم المزامنة المستمرة كل 6 ثوانٍ
+            await pullFromDrive(false);
+            clearInterval(pollTimer);
+            pollTimer = setInterval(() => pullFromDrive(true), 6000);
+          }
+        });
+      }
+
+      tokenClient.requestAccessToken({ prompt: "select_account" });
+    });
+
+    logoutBtn.addEventListener("click", () => {
+      clearInterval(pollTimer);
+      clearTimeout(uploadTimer);
+      if (accessToken && window.google?.accounts?.oauth2) {
+        google.accounts.oauth2.revoke(accessToken, () => {});
+      }
+      accessToken = null;
+      driveFileId = null;
+      lastKnownTimestamp = 0;
+      appData.value = "";
+      appData.disabled = true;
+      userTitle.textContent = "غير مسجل دخول";
+      userEmail.textContent = "سجّل الدخول بحساب Google للمزامنة التلقائية";
+      loginBtn.style.display = "inline-block";
+      syncNowBtn.style.display = "none";
+      logoutBtn.style.display = "none";
+      setStatus("تم تسجيل الخروج");
+    });
+  </script>
+</body>
+</html>
