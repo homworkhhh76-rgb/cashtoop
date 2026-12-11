@@ -1,0 +1,33 @@
+{
+  "id": "./",
+  "name": "كاش توب للطاقة - إدارة نقاط الشحن",
+  "short_name": "كاش توب للطاقة",
+  "description": "إدارة نقاط الشحن والطاقة والمبيعات والديون",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#10b981",
+  "background_color": "#f4f7f6",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
