@@ -1,6 +1,6 @@
-/* CashTop Energy 2.6 — offline application shell. Never cache Google credentials,
+/* CashTop Energy 2.9 — offline application shell. Never cache Google credentials,
    Drive responses, or financial records. They remain in the account's local DB. */
-const BUILD='2.6.0';
+const BUILD='2.9.0';
 const SCOPE=new URL(self.registration.scope);
 const PREFIX='cashtop-energy-shell:'+SCOPE.href+':';
 const CACHE=PREFIX+BUILD;
