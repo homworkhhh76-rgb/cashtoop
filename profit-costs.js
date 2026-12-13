@@ -14,8 +14,29 @@
   const units=Array.isArray(product?.units)?product.units:[];
   const base=units.find(u=>String(u.id)===String(product?.baseUnitId))||units.find(u=>Number(u.conversionToBase)===1)||units[0];
   const selected=units.find(u=>String(u.id)===String(unitId));
+  if(product?.costBasisMethod==="weighted-average"&&amount(product.costPrice)!==null)return amount(product.costPrice);
   const candidates=[amount(product?.costPrice),amount(base?.costPrice)===null?null:amount(base.costPrice)/factor(base.conversionToBase),amount(selected?.costPrice)===null?null:amount(selected.costPrice)/factor(selected.conversionToBase),...units.map(u=>amount(u.costPrice)===null?null:amount(u.costPrice)/factor(u.conversionToBase)),amount(fallback)];
   return candidates.find(v=>v!==null&&v>0)??0;
+ }
+ function withBaseCost(product,cost){
+  const value=Number(cost);if(!Number.isFinite(value)||value<0)throw Error("Invalid product cost");
+  const rounded=Number(value.toFixed(8));
+  return {...product,costPrice:rounded,costBasisMethod:"weighted-average",units:(product.units||[]).map(u=>({...u,costPrice:Number((rounded*factor(u.conversionToBase)).toFixed(8))}))};
+ }
+ function weightedCost(oldQty,oldCost,newQty,newCost){
+  const q=Math.max(0,Number(oldQty)||0),n=Math.max(0,Number(newQty)||0);
+  return q+n>0?(q*oldCost+n*newCost)/(q+n):newCost;
+ }
+ function consumeAverage(lots,quantity,cost,evidence,editId){
+  let left=Math.max(0,Number(quantity)||0),total=0;
+  for(const lot of lots){if(left<=0)break;
+   const available=Math.max(0,Number(lot.remainingBaseQty)||0),used=Math.min(left,available);
+   const original=editId&&lot.sourceSaleEditId===editId?amount(lot.unitCost):null;
+   total+=used*(original??cost);lot.remainingBaseQty=available-used;left-=used;
+  }
+  total+=left*cost;
+  if(evidence)evidence.confirmedFree=quantity>0&&total===0;
+  return total;
  }
  function unitCost(product,unit,fallback=0){return baseCost(product,unit?.id,Number(fallback)/factor(unit?.conversionToBase))*factor(unit?.conversionToBase);}
  function isLegacyEstimate(row,product){
@@ -33,6 +54,7 @@
    return materials;
   }
   const line=amount(row?.fifoCostTotal);
+  if(Number(row?.costBasisVersion)>=4&&line!==null)return line;
   const unit=amount(row?.costPriceAtSale);
   const units=qty(row);
   const fromUnit=unit===null?null:unit*units;
@@ -119,11 +141,11 @@
   function consume(product,base,fallback){
    if(!product)return base*fallback;
    if(!queues.has(product.id))queues.set(product.id,layers(product,warehouse,null,true));
-   return take(queues.get(product.id),base,fallback);
+   return consumeAverage(queues.get(product.id),base,fallback);
   }
   return items.reduce((sum,row)=>{
    if(row.nonStock||row.ctOriginalSaleLine)return sum+qty(row)*(amount(row.costPriceAtSale)??0);
-   const product=byProduct.get(row.productId),base=qty(row)*factor(row.conversionFactor);
+   const product=byProduct.get(row.productId),unit=product?.units?.find(u=>u.id===row.unitId),base=qty(row)*factor(unit?.conversionToBase??row.conversionFactor);
    const recipe=byRecipe.get(row.productId);
    const ingredients=recipe?.ingredients||recipe?.items||[];
    if(!ingredients.length)return sum+consume(product,base,baseCost(product,row.unitId,(amount(row.costPriceAtSale)??0)/factor(row.conversionFactor)));
@@ -136,5 +158,5 @@
    return sum;
   },0);
  }
- globalThis.CashTopProfit={baseCost,unitCost,isLegacyEstimate,lineCost,invoiceCost,returnLineCost,matchOriginal,netRevenue,returned,layers,take,estimate};
+ globalThis.CashTopProfit={withBaseCost,weightedCost,consumeAverage,baseCost,unitCost,isLegacyEstimate,lineCost,invoiceCost,returnLineCost,matchOriginal,netRevenue,returned,layers,take,estimate};
 })();
