@@ -24,7 +24,26 @@
 <script src="./windows10-dialogs.js?v=r95" defer></script>
 <link rel="stylesheet" href="./ct-google-translate.css?v=17">
 <script src="./ct-google-translate.js?v=17" defer></script>
-<script defer src="./search-select.js?v=r88"></script><link rel="stylesheet" href="./desktop-dialogs.css?v=r95"></head>
+<script defer src="./search-select.js?v=r88"></script><link rel="stylesheet" href="./desktop-dialogs.css?v=r95"><style>
+@media screen{
+button,[role=button]{touch-action:manipulation}
+button svg{flex-shrink:0}
+:is(.ct-r25-tools,.ct-ft-actions,.dist-actions,.dist-toolbar,.waiter-footer-buttons,.price-group-card-actions,.cr100 .out,.ct-sales-toolbar,.ct-products-search-row,.ct-r25-action){align-items:center;flex-wrap:wrap;gap:8px}
+:is(.ct-r25-tools,.ct-ft-actions,.dist-actions,.dist-toolbar,.waiter-footer-buttons,.price-group-card-actions,.cr100 .out,.ct-sales-toolbar,.ct-products-search-row,.ct-r25-action)>button,div.flex:has(>button[type=submit])>button,div.flex:has(>button[id^=btn-export])>button{display:inline-flex!important;align-items:center;justify-content:center;min-height:38px;max-width:100%;gap:6px;line-height:1.45;text-align:center}
+div.flex:has(>button[type=submit]):has(>button[type=button]),div.flex:has(>button[id^=btn-export]){flex-wrap:wrap;gap:8px;align-items:center}
+@media(max-width:700px){
+.unit-conversion-strip>div{display:flex!important;flex-wrap:wrap!important;width:100%!important;justify-content:center;gap:6px!important;padding:8px!important}
+.unit-conversion-strip>div>span:last-child{flex-basis:100%;text-align:center}
+div:has(>label>input[name=defaultSaleUnit]){display:flex!important;align-items:center!important;justify-content:space-between;gap:10px!important;width:100%}
+div:has(>div>label>input[name=defaultSaleUnit]){display:flex!important;flex-direction:column!important;align-items:stretch!important}
+div:has(>label>input[name=defaultSaleUnit])>button{display:grid!important;place-items:center;width:36px;height:36px;color:#c33249!important;background:#fff0f2;border-radius:9px}
+div.flex:has(>#btn-save-product-modal)>button{flex:1 1 40%;min-height:42px!important}
+:is(.ct-r25-tools,.dist-actions,.cr100 .out,.ct-ft-actions)>button,div.flex:has(>button[id^=btn-export])>button{flex:1 1 auto;min-height:40px}
+}
+@media(pointer:coarse){.ct-drawer-group,.ct-invoice-card,.oscar-product-card,.ct-kpi-card,.card,.ct-win-window{backdrop-filter:none!important;transition-property:transform,opacity,background-color!important;transition-duration:120ms!important}}
+@media(prefers-reduced-motion:reduce){button,.card,.ct-kpi-card{transition:none!important}}
+}
+</style></head>
 <body><div class="shell"><aside class="side"><div class="brand"><img src="./brand-logo.webp" alt=""><div><b>إدارة كاش توب</b><small>القاعدة الأم والتفعيل السحابي</small></div></div><div class="nav"><button class="active" data-jump="master">⌂ قاعدة الأم</button><button data-jump="databases">▦ قواعد الشركات</button><button data-jump="companies">♙ الشركات والمفاتيح</button></div><div class="side-note">بيانات قواعد الشركات تُحفظ في القاعدة الأم داخل خزنة AES‑GCM مشفرة. توكن القاعدة الأم يبقى محلياً على جهاز الإدارة ولا يُكتب داخل ملفات المشروع.</div></aside><main class="main">
 <header class="top"><div><h1>مركز إدارة كاش توب</h1><p>إدارة قواعد Turso، مفاتيح الشركات وملفات الدخول المشفرة من مكان واحد.</p></div><div class="actions"><a class="btn" href="index.html">فتح البرنامج</a><button class="btn dark" id="refreshAll">↻ تحديث من السحابة</button></div></header>
 <div class="stats"><div class="stat"><small>قواعد البيانات</small><b id="statDatabases">0</b></div><div class="stat"><small>الشركات</small><b id="statCompanies">0</b></div><div class="stat"><small>مفاتيح نشطة</small><b id="statActive">0</b></div><div class="stat"><small>مفاتيح موقوفة</small><b id="statStopped">0</b></div></div>

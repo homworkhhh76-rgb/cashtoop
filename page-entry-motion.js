@@ -5,7 +5,7 @@
      after the page opened) join the same sequence once. Only opacity/translate are animated. */
 
   const EASE = "cubic-bezier(.22,1,.36,1)";
-  const DURATION = 220;
+  const DURATION = 155;
   const GROUPS = [
     {at: 0,   step: 30, max: 4, selector: [
       ".ct-product-catalog-header", ".ct-products-search-row", ".ct-catalog-head", ".ct-pos-toolbar",
@@ -22,8 +22,8 @@
     "[hidden]", "[aria-hidden='true']", "dialog", "[role='dialog']", ".fixed", ".ct-modal-layer",
     ".ct-win-window", ".ct-mobile-camera", ".searchable-dropdown-panel", "iframe", "script", "style"
   ].join(",");
-  const LIMIT = 18;               // total animated elements per page visit
-  const LATE_DATA_WINDOW = 2000;  // ms during which late data joins the choreography
+  const LIMIT = navigator.connection?.saveData || navigator.hardwareConcurrency<=4 ? 4 : 9;               // total animated elements per page visit
+  const LATE_DATA_WINDOW = 850;  // ms during which late data joins the choreography
 
   function enter(root) {
     if (!root || !Element.prototype.animate) return;
@@ -78,13 +78,13 @@
         count++;
         animate(node,
           [{opacity: 0, translate: "0 10px"}, {opacity: 1, translate: "0 0"}],
-          {duration: DURATION, delay, easing: EASE, fill: "backwards"}
+          {duration: DURATION, delay: Math.min(90,delay/2), easing: EASE, fill: "backwards"}
         );
       }
       passes++;
     }
 
-    function schedule() { if (!frame && live && count < LIMIT) frame = requestAnimationFrame(run); }
+    function schedule() { if (!frame && live && passes < 3 && count < LIMIT) frame = requestAnimationFrame(run); }
 
     // KPI numbers that change after first paint (loading → value) fade in place.
     function valueChanged(records) {
@@ -108,7 +108,7 @@
     added.observe(root, {childList: true, subtree: true});
     const stopLate = setTimeout(() => added.disconnect(), LATE_DATA_WINDOW);
     const values = new MutationObserver(valueChanged);
-    values.observe(root, {characterData: true, subtree: true});
+    if(LIMIT>4)for(const band of root.querySelectorAll(".ct-kpi-band,.osd-kpi"))values.observe(band,{characterData:true,subtree:true});
 
     const cancel = () => pageAnimations.forEach(a => a.cancel());
     reduced.addEventListener?.("change", cancel);

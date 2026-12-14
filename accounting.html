@@ -53,7 +53,26 @@ body {font-family:var(--ct-interface-font, 'Cairo','Tajawal',sans-serif);backgro
 .ct-ledger-link{color:#005a9e;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .ct-report-zero{display:inline-flex;gap:4px;align-items:center;font-size:12px;line-height:1.2}
 #report-note{font-size:13px;margin-top:8px;color:#445b6e}
-</style><script defer src="./search-select.js?v=r88"></script><link rel="stylesheet" href="./desktop-dialogs.css?v=r95"></head>
+</style><script defer src="./search-select.js?v=r88"></script><link rel="stylesheet" href="./desktop-dialogs.css?v=r95"><style>
+@media screen{
+button,[role=button]{touch-action:manipulation}
+button svg{flex-shrink:0}
+:is(.ct-r25-tools,.ct-ft-actions,.dist-actions,.dist-toolbar,.waiter-footer-buttons,.price-group-card-actions,.cr100 .out,.ct-sales-toolbar,.ct-products-search-row,.ct-r25-action){align-items:center;flex-wrap:wrap;gap:8px}
+:is(.ct-r25-tools,.ct-ft-actions,.dist-actions,.dist-toolbar,.waiter-footer-buttons,.price-group-card-actions,.cr100 .out,.ct-sales-toolbar,.ct-products-search-row,.ct-r25-action)>button,div.flex:has(>button[type=submit])>button,div.flex:has(>button[id^=btn-export])>button{display:inline-flex!important;align-items:center;justify-content:center;min-height:38px;max-width:100%;gap:6px;line-height:1.45;text-align:center}
+div.flex:has(>button[type=submit]):has(>button[type=button]),div.flex:has(>button[id^=btn-export]){flex-wrap:wrap;gap:8px;align-items:center}
+@media(max-width:700px){
+.unit-conversion-strip>div{display:flex!important;flex-wrap:wrap!important;width:100%!important;justify-content:center;gap:6px!important;padding:8px!important}
+.unit-conversion-strip>div>span:last-child{flex-basis:100%;text-align:center}
+div:has(>label>input[name=defaultSaleUnit]){display:flex!important;align-items:center!important;justify-content:space-between;gap:10px!important;width:100%}
+div:has(>div>label>input[name=defaultSaleUnit]){display:flex!important;flex-direction:column!important;align-items:stretch!important}
+div:has(>label>input[name=defaultSaleUnit])>button{display:grid!important;place-items:center;width:36px;height:36px;color:#c33249!important;background:#fff0f2;border-radius:9px}
+div.flex:has(>#btn-save-product-modal)>button{flex:1 1 40%;min-height:42px!important}
+:is(.ct-r25-tools,.dist-actions,.cr100 .out,.ct-ft-actions)>button,div.flex:has(>button[id^=btn-export])>button{flex:1 1 auto;min-height:40px}
+}
+@media(pointer:coarse){.ct-drawer-group,.ct-invoice-card,.oscar-product-card,.ct-kpi-card,.card,.ct-win-window{backdrop-filter:none!important;transition-property:transform,opacity,background-color!important;transition-duration:120ms!important}}
+@media(prefers-reduced-motion:reduce){button,.card,.ct-kpi-card{transition:none!important}}
+}
+</style></head>
 <body class="min-h-screen antialiased selection:bg-indigo-100 selection:text-indigo-900 win10-accounting-body">
 <main class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
   <!-- بطاقات مؤشرات مالية؛ نسخ نفس بناء المستخدم -->
