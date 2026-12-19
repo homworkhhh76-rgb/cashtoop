@@ -531,7 +531,7 @@ async function openDebtArchivedTransaction(id){
 function renderDebtArchivedTransaction(r){
   const out=Number(r.debit)>0,amt=Number(out?r.debit:r.credit)||0;
   document.getElementById('trans-name').innerText=r.name||currentDetailName||'معاملة مؤرشفة';document.getElementById('trans-time').innerText=`${todayLabel(r.timestamp)} ساعة ${shortTime(r.timestamp)}`;
-  document.getElementById('trans-type-text').innerText=out?'أخذت':'أعطيت';document.getElementById('trans-amount').innerText=`₪ ${fmtMoney(amt)}`;document.getElementById('trans-amount').className=`text-5xl font-extrabold mb-2 ${out?'text-success':'text-danger'}`;
+  document.getElementById('trans-type-text').innerText=out?'سداد':'دين';document.getElementById('trans-amount').innerText=`₪ ${fmtMoney(amt)}`;document.getElementById('trans-amount').className=`text-5xl font-extrabold mb-2 ${out?'text-success':'text-danger'}`;
   const b=document.getElementById('trans-balance');b.innerText='معاملة محفوظة في الأرشيف';b.className='text-sm font-bold mb-4 px-2 rounded bg-blue-50 text-brand';
   const nw=document.getElementById('trans-note-wrap');if(r.note){document.getElementById('trans-note').innerText=r.note;nw.classList.remove('hidden')}else nw.classList.add('hidden');
   renderTransactionProfile?.();showTransactionImage(r);const m=document.getElementById('singleTransactionModal');m.classList.remove('hidden');m.classList.add('flex');window.updateTransactionArchiveActions?.();
@@ -655,7 +655,7 @@ async function hydrateImageSlot(slot){
 
 const legacyEditSingle=editSingleTransaction;
 window.editSingleTransaction=async function(){
-  if(currentTransSource==='debtArchive'){const r=currentArchivedDebtRecord;if(!r)return;const out=Number(r.debit)>0,amount=Number(out?r.debit:r.credit)||0;const {value:data}=await Swal.fire({title:'تعديل المعاملة المؤرشفة',html:`<input id="et-amount" type="number" step="0.01" min="0.01" class="swal2-input" value="${amount}"><div class="grid grid-cols-2 gap-2 mx-8 my-3"><label class="border rounded-xl p-3"><input type="radio" name="et-kind" value="credit" ${!out?'checked':''}> أعطيت</label><label class="border rounded-xl p-3"><input type="radio" name="et-kind" value="debit" ${out?'checked':''}> أخذت</label></div><input id="et-note" class="swal2-input" value="${escapeHTML(r.note||'')}" placeholder="ملاحظة">`,showCancelButton:true,confirmButtonText:'حفظ',cancelButtonText:'إلغاء',preConfirm:()=>({amount:Number(document.getElementById('et-amount').value),type:document.querySelector('input[name="et-kind"]:checked')?.value,note:document.getElementById('et-note').value.trim()})});if(!data||data.amount<=0)return;r.debit=data.type==='debit'?data.amount:0;r.credit=data.type==='credit'?data.amount:0;r.note=data.note;await putEntity('debt_archive_record',r.id,r,{parentId:personKey(r.name,r.type),sortTs:r.timestamp||0,queue:true});renderDebtArchivedTransaction(r);toast('تم تعديل المعاملة');return}
+  if(currentTransSource==='debtArchive'){const r=currentArchivedDebtRecord;if(!r)return;const out=Number(r.debit)>0,amount=Number(out?r.debit:r.credit)||0;const {value:data}=await Swal.fire({title:'تعديل المعاملة المؤرشفة',html:`<input id="et-amount" type="number" step="0.01" min="0.01" class="swal2-input" value="${amount}"><div class="grid grid-cols-2 gap-2 mx-8 my-3"><label class="border rounded-xl p-3"><input type="radio" name="et-kind" value="credit" ${!out?'checked':''}> دين</label><label class="border rounded-xl p-3"><input type="radio" name="et-kind" value="debit" ${out?'checked':''}> سداد</label></div><input id="et-note" class="swal2-input" value="${escapeHTML(r.note||'')}" placeholder="ملاحظة">`,showCancelButton:true,confirmButtonText:'حفظ',cancelButtonText:'إلغاء',preConfirm:()=>({amount:Number(document.getElementById('et-amount').value),type:document.querySelector('input[name="et-kind"]:checked')?.value,note:document.getElementById('et-note').value.trim()})});if(!data||data.amount<=0)return;r.debit=data.type==='debit'?data.amount:0;r.credit=data.type==='credit'?data.amount:0;r.note=data.note;await putEntity('debt_archive_record',r.id,r,{parentId:personKey(r.name,r.type),sortTs:r.timestamp||0,queue:true});renderDebtArchivedTransaction(r);toast('تم تعديل المعاملة');return}
   if(currentTransSource!=='archive'){
     const source=currentTransSource,id=currentTransId;
     const before=source==='cash'?cashRecords.find(x=>String(x.id)===String(id)):records.find(x=>String(x.id)===String(id));
@@ -769,17 +769,37 @@ window.handleTransactionImage=async function(event){
     pendingImageData={blobId,preview,size:blob.size};document.getElementById('image-btn-label').innerText=`صورة ${(blob.size/1024).toFixed(1)}KB`;toast('تم ضغط الصورة وحفظها محلياً')
   }catch(e){toast(e.message||'تعذر ضغط الصورة','error')}
 };
+let ctKeypadSaving=false;
 window.confirmKeypad=async function(){
-  let amount=0;try{amount=evaluateExpression(calcExpression)}catch{}if(amount<=0){toast('أدخل مبلغاً صحيحاً','error');return}
-  const note=document.getElementById('keypad-note').value.trim()||document.getElementById('keypad-header-title').innerText,now=Date.now();
-  if(keypadType==='in'||keypadType==='out'){
-    const r={id:now,type:keypadType,amount,note,catName:selectedCategory?.name||'',catIcon:selectedCategory?.icon||'fa-tag',image:'',imageUrl:'',imageLocalId:pendingImageData?.blobId||'',date:'اليوم',time:shortTime(now),timestamp:now};
-    cashRecords.push(r);saveData();await putEntity('cash_record',r.id,r,{sortTs:r.timestamp,queue:true});if(r.imageLocalId)await enqueueImage(r.imageLocalId,'cash_record',r.id,'',r.timestamp);renderCashList();closeKeypad();showReceiptScreen(amount,keypadType,'دفتر النقدية');
-  }else{
-    if(!currentDetailName){toast('اختر عميلاً أو مورداً أولاً','error');return}
-    const r={id:now,type:currentDebtTab,name:currentDetailName,note,debit:keypadType==='debit'?amount:0,credit:keypadType==='credit'?amount:0,image:'',imageUrl:'',imageLocalId:pendingImageData?.blobId||'',date:'اليوم',time:shortTime(now),timestamp:now};
-    records.push(r);saveData();await putEntity('debt_record',r.id,r,{parentId:personKey(r.name,r.type),sortTs:r.timestamp,queue:true});if(r.imageLocalId)await enqueueImage(r.imageLocalId,'debt_record',r.id,personKey(r.name,r.type),r.timestamp);renderPersonDetailList();renderDebtsList();closeKeypad();showReceiptScreen(amount,keypadType,currentDetailName)
-  }
+  if(ctKeypadSaving)return;
+  let amount=0;try{amount=evaluateExpression(calcExpression)}catch{}if(!Number.isFinite(amount)||amount<=0){toast('أدخل مبلغاً صحيحاً','error');return}
+  if(!['in','out','debit','credit'].includes(keypadType))return;
+  const kind=keypadType,name=currentDetailName,type=currentDebtTab;
+  if((kind==='debit'||kind==='credit')&&!name){toast('اختر عميلاً أو مورداً أولاً','error');return}
+  const note=document.getElementById('keypad-note').value.trim(),now=Date.now(),btn=document.getElementById('keypad-confirm-btn');
+  const imageLocalId=pendingImageData?.blobId||'';
+  ctKeypadSaving=true;if(btn)btn.disabled=true;
+  let saved=false;
+  try{
+    window.LedgerAutoMessages?.clearReceipt();
+    if(kind==='in'||kind==='out'){
+      const r={id:now,type:kind,amount,note:note||document.getElementById('keypad-header-title').innerText,catName:selectedCategory?.name||'',catIcon:selectedCategory?.icon||'fa-tag',image:'',imageUrl:'',imageLocalId,date:'اليوم',time:shortTime(now),timestamp:now};
+      cashRecords.push(r);saveData();
+      saved=await putEntity('cash_record',r.id,r,{sortTs:r.timestamp,queue:true});
+      if(r.imageLocalId)await enqueueImage(r.imageLocalId,'cash_record',r.id,'',r.timestamp);
+      renderCashList();closeKeypad();showReceiptScreen(amount,kind,'دفتر النقدية');
+    }else{
+      const r={id:now,type,name,note,debit:kind==='debit'?amount:0,credit:kind==='credit'?amount:0,image:'',imageUrl:'',imageLocalId,date:'اليوم',time:shortTime(now),timestamp:now};
+      records.push(r);saveData();
+      const companyName=(profile.name&&!/^((دفتر )?كاش توب)( 3)?$/.test(profile.name)?profile.name:'')||window.__ctSession?.company?.name||session?.company?.name||profile.name;
+      let draft=null;try{draft=window.LedgerAutoMessages?.createDraft({record:{...r,note},records,profile,contact:getContact(name,type),companyName,userAgent:navigator.userAgent})}catch(e){console.warn("تعذر تجهيز الإشعار",e)}
+      saved=await putEntity('debt_record',r.id,r,{parentId:personKey(name,type),sortTs:r.timestamp,queue:true});
+      if(r.imageLocalId)await enqueueImage(r.imageLocalId,'debt_record',r.id,personKey(name,type),r.timestamp);
+      renderPersonDetailList();renderDebtsList();closeKeypad();showReceiptScreen(amount,kind,name);
+      if(saved)try{window.LedgerAutoMessages?.presentDraft(draft,toast)}catch(e){console.warn("تعذر فتح الرسالة",e)}
+    }
+  }catch(e){console.error(e);closeKeypad();try{renderDebtsList();renderCashList();renderPersonDetailList();}catch(_){}toast('تعذر إكمال حفظ المعاملة؛ تحقق من الحساب قبل إعادة إدخالها.','error')}
+  finally{ctKeypadSaving=false;if(btn)btn.disabled=false;}
 };
 
 window.finishCashSession=async function(){
@@ -804,16 +824,21 @@ window.renderSettingsAvatar=function(){
 };
 const legacyOpenSettings=openSettings;
 window.openSettings=function(){
-  pendingProfileImage=profile.image||'';legacyOpenSettings();updateSyncUI();showStorageInfo();updateInstallButton();
+  pendingProfileImage=profile.image||'';legacyOpenSettings();window.LedgerAutoMessages?.loadSettings(profile);updateSyncUI();showStorageInfo();updateInstallButton();
 };
 window.saveSettings=async function(){
   const name=document.getElementById('settings-name').value.trim()||'كاش توب',phone=document.getElementById('settings-phone').value.trim(),address=document.getElementById('settings-address').value.trim();
   const imgObj=typeof pendingProfileImage==='object'?pendingProfileImage:null,oldProfile={...profile},oldLogoUrl=remoteImageUrl(oldProfile);
   if(imgObj){await cancelPendingImageUploads('profile','main').catch(()=>{});if(oldProfile.imageLocalId)await deleteBlob(oldProfile.imageLocalId).catch(()=>{})}
-  profile={...profile,name,phone,address};if(imgObj){profile.image='';profile.imageUrl='';profile.imageLocalId=imgObj.blobId}else if(typeof pendingProfileImage==='string'){profile.image=pendingProfileImage;profile.imageUrl=String(pendingProfileImage||'');}
+  profile={...profile,name,phone,address,...(window.LedgerAutoMessages?.readSettings()||{})};window.WA?.settingsSaved(profile);if(imgObj){profile.image='';profile.imageUrl='';profile.imageLocalId=imgObj.blobId}else if(typeof pendingProfileImage==='string'){profile.image=pendingProfileImage;profile.imageUrl=String(pendingProfileImage||'');}
   saveData();await putEntity('profile','main',profile,{sortTs:Date.now(),queue:true});if(imgObj)await enqueueImage(imgObj.blobId,'profile','main','',Date.now(),oldLogoUrl);renderProfileUI();closeSettings();toast('تم حفظ الإعدادات')
 };
 
+window.ctSetAutoWhatsApp=async(enabled)=>{
+ profile={...profile,waMode:enabled?"auto":"off",autoTransactionMessages:!!enabled,transactionMessageChannel:'whatsapp'};
+ saveData();window.LedgerAutoMessages?.loadSettings(profile);
+ await putEntity('profile','main',profile,{sortTs:Date.now(),queue:true});
+};
 // ---------------- One-time legacy migration ----------------
 async function seedIfMissing(kind,id,payload,parentId='',sortTs=0){
   const old=await getItem(kind,id);if(old)return;await putEntity(kind,id,payload,{parentId,sortTs,queue:true})

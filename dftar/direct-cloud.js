@@ -14,7 +14,7 @@ const CFG={
   BUNNY_PULL_ZONE_URL:'https://amanwar1.b-cdn.net',
   BUNNY_ACCESS_KEY:'bd094c93-3387-44e5-8ee02b4ff7c3-f22d-4060',
   BUNNY_ROOT_FOLDER:'cashtop-images',
-  ADMIN_PASSWORD:'admin123',
+  ADMIN_PASSWORD:'',
   SESSION_SECRET:'cashtop-direct-v5-session-2026-08-05-please-change-if-public',
   LICENSE_PEPPER:'change-this-to-a-second-long-random-secret-please'
 };
@@ -28,7 +28,8 @@ let publicLinkCache=new Map();
 
 let activationContext=null,publicDatabase=null;
 function currentSession(){try{return JSON.parse(localStorage.getItem('cashtop_cloud_session_v3')||'null')}catch(_){return null}}
-function currentPayload(){return activationContext||currentSession()?.activation||null}
+const adminPage=/(?:^|\/)(?:legacy-)?admin\.html$/i.test(location.pathname);
+function currentPayload(){return adminPage?null:activationContext||currentSession()?.activation||null}
 function database(){return publicDatabase||currentPayload()?.database||{databaseURL:CFG.TURSO_DATABASE_URL,authToken:CFG.TURSO_AUTH_TOKEN}}
 function schemaKey(){return SCHEMA_MARKER+database().databaseURL}
 function encodeLink(key){const payload=currentPayload();if(!payload)return key;const db=payload.customerDatabase;if(!db?.authToken||!db?.databaseURL)throw err(400,'توكن القراءة فقط مطلوب في إعدادات قاعدة الشركة لإرسال رابط العميل');return 'ct15.'+b64uText(JSON.stringify({key,database:db,companyId:payload.companyId}));}
@@ -143,7 +144,7 @@ async function request(path,opt={}){
     const key=String(body.companyKey||'').trim().toUpperCase();if(!key)throw err(400,'أدخل مفتاح الشركة');const hash=await licenseHash(key);const[r]=await pipeline([stmt(`SELECT id,name,key_hint,status,expires_at,updated_at FROM ct3_companies WHERE key_hash=? LIMIT 1`,[hash])]);const c=rowsOf(r)[0];if(!c||c.status==='deleted')throw err(401,'مفتاح الشركة غير صحيح');if(c.status!=='active')throw err(401,'مفتاح الشركة متوقف');if(Date.now()>=Number(c.expires_at))throw err(401,'انتهت مدة مفتاح الشركة');companyCache.set(c.id,{at:Date.now(),company:c});const t=await signToken({type:'company',cid:c.id,exp:Number(c.expires_at)});return{ok:true,token:t,company:{id:c.id,name:c.name,expiresAt:Number(c.expires_at),status:c.status}};
   }
   if(p==='/auth/validate'&&method==='GET'){const c=await requireCompany(token,true);return{ok:true,company:{id:c.id,name:c.name,expiresAt:Number(c.expires_at),status:c.status},serverTime:Date.now()}}
-  if(p==='/admin/login'&&method==='POST'){if(String(body.password||'')!==CFG.ADMIN_PASSWORD)throw err(401,'كلمة مرور الأدمن غير صحيحة');const exp=Date.now()+12*3600000;return{ok:true,token:await signToken({type:'admin',exp}),expiresAt:exp}}
+  if(p==='/admin/login'&&method==='POST'){if(!adminPage)throw err(403,'افتح لوحة الإدارة الخاصة');const exp=Date.now()+12*3600000;return{ok:true,token:await signToken({type:'admin',exp}),expiresAt:exp}}
   if(p==='/admin/companies'&&method==='GET'){await requireAdmin(token);const[r]=await pipeline([stmt(`SELECT id,name,key_hint,status,expires_at,created_at,updated_at,deleted_at FROM ct3_companies ORDER BY created_at DESC LIMIT 500`)]);return{ok:true,companies:rowsOf(r)}}
   if(p==='/admin/companies'&&method==='POST'){await requireAdmin(token);const name=String(body.name||'').trim();if(!name)throw err(400,'اسم الشركة مطلوب');const plainKey=String(body.companyKey||randomCompanyKey()).trim().toUpperCase(),expiresAt=normalizeExpiry(body.expiresAt,body.durationDays),now=Date.now(),id=crypto.randomUUID(),hash=await licenseHash(plainKey),hint=plainKey.length>8?plainKey.slice(0,5)+'••••'+plainKey.slice(-4):'••••';try{await pipeline([stmt(`INSERT INTO ct3_companies(id,name,key_hash,key_hint,status,expires_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)`,[id,name,hash,hint,'active',expiresAt,now,now])])}catch(e){if(/UNIQUE|constraint/i.test(String(e.message)))throw err(409,'مفتاح الشركة مستخدم مسبقاً');throw e}return{ok:true,company:{id,name,companyKey:plainKey,keyHint:hint,status:'active',expiresAt,createdAt:now}}}
   const m=p.match(/^\/admin\/companies\/([^/]+)$/);if(m&&(method==='PATCH'||method==='DELETE')){await requireAdmin(token);const id=decodeURIComponent(m[1]),now=Date.now();if(method==='DELETE'){

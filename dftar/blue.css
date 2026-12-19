@@ -1,0 +1,24 @@
+@keyframes rise20{from{transform:translateY(13px);opacity:0}to{transform:none;opacity:1}}
+@keyframes veil20{from{opacity:0}to{opacity:1}}
+.plan{margin:auto;border:0;width:min(92vw,410px);padding:20px;border-radius:22px;color:#153652;font:inherit;box-sizing:border-box;max-height:92dvh}
+.plan::backdrop{background:#10294177}
+.plan header,.plan section{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.plan button,.plan input,.plan textarea{width:100%;box-sizing:border-box;border:1px solid #d5e6f6;border-radius:12px;padding:10px;font:inherit;margin:5px 0;background:#fff}
+.plan label,.plan output,.plan p{font-size:13px;color:#48617a;display:block;margin:9px 0}
+.plan button,.company-actions button.plan20{background:#eaf4ff;color:#1269bf;font-weight:700}
+.plan .issue{background:#177bdb;color:white}
+.plan .x20{width:42px;display:grid;place-items:center}
+.plan[open],#waPanel[open] article,.records-safe-space .soft-card{animation:rise20 .32s cubic-bezier(.2,.8,.25,1) backwards}
+#waPanel[open] article:nth-child(2),.records-safe-space .soft-card:nth-child(2){animation-delay:55ms}
+.records-safe-space .soft-card:nth-child(3){animation-delay:110ms}
+.plan::backdrop,#waPanel::backdrop{animation:veil20 .24s ease}
+#waPanel button,.plan button,.records-safe-space button,.x20 svg,button svg{transition:transform .18s ease,background .2s ease}
+#waPanel button:active,.plan button:active,.records-safe-space button:active{transform:scale(.96)}
+.x20:hover svg,#dismiss:hover svg{transform:rotate(90deg)}
+#waPanel summary{color:#116ec5;font-weight:700;cursor:pointer;padding:7px 0}
+#waPanel header{justify-content:space-between!important}
+#waPanel main button:not(.alt),.ct-auto-msg-switch:checked,button.bg-success,button.bg-green-500,button.bg-green-600{background:#1e88e5!important;color:white}
+#waPanel main .alt{background:#edf6ff!important;color:#1565b5!important}
+#waPanel input{accent-color:#1e88e5!important}
+#waPanel output{color:#1266b8!important}
+@media(prefers-reduced-motion:reduce){.plan,#waPanel,#waPanel *, .records-safe-space *,button svg{animation:none!important;transition:none!important}}
