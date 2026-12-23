@@ -11,7 +11,32 @@
    if(l!=='ar')document.documentElement.setAttribute('data-ct-i18n-preparing','1');
  }catch(e){}
 })();</script>
-<meta charset="UTF-8">
+<meta charset="UTF-8"><style data-ct-motion>
+/* CashTop motion R102: the only motion system. A first-declared layer wins over older !important rules.
+   Only opacity / translate / scale are animated; no permanent GPU layers. */
+@layer ct-motion{
+ *:not([class*="spin"],[class*="pulse"],[class*="progress"],[class*="load"],[class*="sync"],svg *),*::before,*::after{animation:none!important;transition:none!important}
+ *{will-change:auto!important;scroll-behavior:auto!important}
+ @media(pointer:coarse){*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
+ @media(prefers-reduced-motion:no-preference){
+  button,a,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:scale .12s ease-out,opacity .12s ease-out,background-color .12s ease-out!important}
+  :is(button,[role="button"]):not(:disabled):active{scale:.96!important;opacity:.85!important;transition-duration:0s!important}
+  [data-ct-active]{position:relative;animation:ctm-page .24s cubic-bezier(.2,.8,.2,1)!important}
+  :is(.ct-modal-layer,body>.fixed.inset-0){animation:ctm-fade .14s ease-out!important}
+  :is(.ct-modal-layer,body>.fixed.inset-0)>:not(.mobile-sidebar-panel),.swal2-popup.swal2-show{animation:ctm-rise .2s cubic-bezier(.2,.8,.2,1)!important}
+  .cash-more-sheet{animation:ctm-sheet .22s cubic-bezier(.2,.8,.2,1)!important}
+  .cash-more-backdrop,#ct-mobile-sidebar-overlay .ct-drawer-backdrop{animation:ctm-fade .16s ease-out!important}
+  #ct-mobile-sidebar-overlay .ct-app-drawer{animation:ctm-drawer .22s cubic-bezier(.2,.8,.2,1)!important}
+  :is(.searchable-dropdown-panel,.ct-language-panel,.toast,.oscar-toast,.ct-drawer-submenu:not([hidden])){animation:ctm-rise .16s ease-out!important}
+  .ct-drawer-group-chevron{transition:rotate .18s ease,transform .18s ease!important}
+ }
+}
+@keyframes ctm-fade{from{opacity:0}}
+@keyframes ctm-page{from{opacity:0;top:16px}to{opacity:1;top:0}}
+@keyframes ctm-rise{from{opacity:0;translate:0 8px;scale:.98}}
+@keyframes ctm-sheet{from{opacity:.4;translate:0 40px}}
+@keyframes ctm-drawer{from{opacity:.4;translate:var(--slide-side,100%) 0}}
+</style>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0078d7">
 <title>الدعم الفني - فريق كاش توب البرمجي</title>
