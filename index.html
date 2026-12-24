@@ -11,7 +11,9 @@
    document.documentElement.dataset.ctDirection=rtl?'rtl':'ltr';
  }catch(e){}
 })();</script>
-  <meta charset="UTF-8" /><style data-ct-motion>
+  <meta charset="UTF-8" /><style data-ct-lists>
+@media(max-width:1023px){.ct-pl-card,.ct-mobile-sales>*{content-visibility:auto;contain-intrinsic-size:auto 170px;overflow-clip-margin:28px}}
+</style><style data-ct-motion>
 /* CashTop motion R102: the only motion system. A first-declared layer wins over older !important rules.
    Only opacity / translate / scale are animated; no permanent GPU layers. */
 @layer ct-motion{
@@ -10034,7 +10036,7 @@ html[data-ct-direction="ltr"] body .text-right:not([data-paper] *) { text-align:
 
   async function setup() {
     try {
-      const workerUrl = new URL('./sw.js?v=r107', location.href);
+      const workerUrl = new URL('./sw.js?v=r109', location.href);
       workerUrl.username = '';
       workerUrl.password = '';
       await navigator.serviceWorker.register(workerUrl.href, {updateViaCache:'none'});
@@ -13236,9 +13238,9 @@ function refIcon(name,size=16,color){
 }
 /* first screenful with the page motion, the rest right after it */
 function CtBatched({items,render}){
- const [all,setAll]=xe.useState(false);
- xe.useEffect(()=>{const timer=setTimeout(()=>setAll(true),480);return()=>clearTimeout(timer)},[]);
- return xe.createElement(xe.Fragment,null,...(all?items:items.slice(0,10)).map(render));
+ const [count,setCount]=xe.useState(10);
+ xe.useEffect(()=>{if(count>=items.length)return;const timer=setTimeout(()=>setCount(count+8),count===10?650:80);return()=>clearTimeout(timer)},[count,items.length]);
+ return xe.createElement(xe.Fragment,null,...items.slice(0,count).map(render));
 }
 let ref89Sheet;
 function ref89Shared(){
@@ -15671,12 +15673,15 @@ const screenReady=s&&(!y||c||navigator.onLine===false);
 xe.useLayoutEffect(()=>{
  const node=activePageRef.current;
  if(!node?.animate||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
- const move=![...node.querySelectorAll(".fixed,#waiter-cart-fab")].some(el=>el.getClientRects().length);
- const motion=node.animate([{opacity:0,translate:move?"0 32px":"none"},{opacity:1,translate:move?"0 0":"none"}],{duration:480,easing:"cubic-bezier(.22,.7,.25,1)",fill:"backwards"});
+ /* GPU-only motion. Fixed buttons stay still: we move the parts around them, not their parents */
+ const fixed=[...node.querySelectorAll("#btn-add-product,#waiter-cart-fab,.fixed,.ex-page footer")],parts=[];
+ const pick=el=>{if(fixed.includes(el))return;if(fixed.some(item=>el.contains(item)))[...el.children].forEach(pick);else parts.push(el)};
+ pick(node);
+ const motions=parts.map(el=>el.animate([{opacity:0,translate:"0 24px"},{opacity:1,translate:"0 0"}],{duration:420,easing:"cubic-bezier(.22,.7,.25,1)",fill:"backwards"}));
  /* start only after the heavy first paint, otherwise the motion is over before it is seen */
- motion.pause();
- let frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>motion.play())});
- return()=>{cancelAnimationFrame(frame);motion.cancel()};
+ motions.forEach(m=>m.pause());
+ let frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>motions.forEach(m=>m.play()))});
+ return()=>{cancelAnimationFrame(frame);motions.forEach(m=>m.cancel())};
 },[a,!(!s||y&&!e.returningReady&&!c&&navigator.onLine!==!1)]);
 const stages = renderedTabs.map(tab => fa("div", {
   key:tab,
